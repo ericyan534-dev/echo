@@ -11,3 +11,5 @@
 | [`V6_RESEARCH.md`](V6_RESEARCH.md), [`ROADMAP.md`](ROADMAP.md) | Related work and next steps |
 | [`hackmit-2026/`](hackmit-2026/) | The HackMIT 2026 submission, pitch, demo script and the console's design notes |
 | [`../extras/hardware/`](../extras/hardware/) | The DJI Mic 2S set-up and the offline GX10 deployment plan |
+| [`design/`](design/) | What the app is for and who uses it (PRODUCT.md), and its visual system (DESIGN.md) |
+| [`media/`](media/) | The README's banner, diagram and capture, and the repository's social preview image |

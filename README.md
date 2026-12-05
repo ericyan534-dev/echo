@@ -1,78 +1,107 @@
-# Echo
+<p align="center">
+<a href="https://echo.liqianyan.com">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/media/banner-dark.svg">
+  <img src="docs/media/banner-light.svg" alt="Echo, a word-finding aid built for aphasia. The speaker says “I made some toast in the” and stops; Echo shows the word toaster." width="1200">
+</picture>
+</a>
+</p>
+
+<p align="center">
+  <a href="https://echo.liqianyan.com"><img src="https://img.shields.io/badge/open%20the%20app-echo.liqianyan.com-ffd84d?style=flat-square&labelColor=14181d" alt="Open the app at echo.liqianyan.com"></a>
+  <a href="https://github.com/ericyan534-dev/echo/actions/workflows/ci.yml"><img src="https://github.com/ericyan534-dev/echo/actions/workflows/ci.yml/badge.svg?branch=v1" alt="CI"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/licence-MIT-14181d?style=flat-square" alt="MIT licence"></a>
+</p>
+
+Echo listens while you talk, notices when you get stuck on a word, and shows the word it thinks you mean on a large card you can tap to hear. It runs in the browser at **[echo.liqianyan.com](https://echo.liqianyan.com)**, on a phone or a computer, with no account.
+
+<p align="center">
+<a href="https://echo.liqianyan.com"><img src="docs/media/stall-to-card.gif" alt="The Family example in Echo: the sentence “I am going to visit Priya in” appears word by word, Echo marks a hesitation, and a card with the word Boston lands." width="800"></a>
+<br><sub>One of the four recorded examples the app opens with. The voice is synthesized; the word is what the live model answered for this clip.</sub>
+</p>
+
+## The moment it's for
+
+Someone is telling you about the holidays. Earlier they mentioned that their daughter Priya moved to Boston. Now they say "I'm going to visit Priya in… uh…" and the name won't come.
+
+Echo hears the "uh" on the device, reads the sentence so far and the conversation before it, and puts **Boston** on a card a second or two later. Tapping the card says the word aloud. "Yes, that's it" closes the search, and "No, try again" brings the next guess.
+
+## Why I built this
+
+People with aphasia often know exactly the word they want and still can't reach it in the middle of a sentence. Most of the help that exists asks them to stop and point at a board or type. I wanted to see whether the computer could notice the stall itself, from the pause, the "um", or a description like "the thing you put bread in", and offer the word fast enough that the sentence carries on. I built the first version at HackMIT 2026 and have kept working on it since, turning a demo console into an app a person can open on their own phone.
+
+## What the app does
+
+You can watch the four recorded examples before giving it a microphone, which is how most people meet it. After that, **Listen** works by voice in every browser, or by typing the start of a sentence. A card appears on its own when you stall, and "Help me find a word" asks at any moment. In Settings a new card can show just the first sound ("Pr…") until you tap it, the whole word, or the word spoken aloud.
+
+**My words** holds the names and things you reach for most: family, friends, places, pets, medicines. They go to the model as hints, so a name from the list can be the word it offers. **History** keeps every word Echo offered with your Yes or No, the sentence and the time, and prints as a table or saves as a CSV for a speech-language pathologist. Text size, colours, which hand the buttons sit under, the microphone and the pause length all stay on your device; the pause length can be measured by reading a short passage aloud.
+
+## How a word gets to the card
 
 <p align="center">
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset=".github/assets/banner-dark.svg">
-  <img src=".github/assets/banner-light.svg" alt="Echo: real-time aphasia word-finding co-pilot" width="1200" height="200">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/media/how-it-works-dark.svg">
+  <img src="docs/media/how-it-works-light.svg" alt="How Echo gets from speech to a word card: the microphone feeds speech to text and an on-device stall listener; their words and events, or a Help request, reach the server's stall detector; the word model, started at pause onset with the conversation and My words as hints, returns the word card, and Yes or No goes into the history on the device." width="1000">
 </picture>
 </p>
 
-<p align="center">
-  <a href="https://github.com/ericyan534-dev/echo/commits/main"><img src="https://img.shields.io/github/last-commit/ericyan534-dev/echo?style=flat-square&labelColor=17181A&color=A8650F" alt="Last commit" height="20"></a>
-  <img src="https://img.shields.io/github/languages/top/ericyan534-dev/echo?style=flat-square&labelColor=17181A&color=A8650F" alt="Top language" height="20">
-  <a href="https://github.com/ericyan534-dev/echo/stargazers"><img src="https://img.shields.io/github/stars/ericyan534-dev/echo?style=flat-square&labelColor=17181A&color=A8650F" alt="Stars" height="20"></a>
-</p>
+Speech recognisers tidy away exactly the sounds Echo needs. Chrome's recogniser drops "um" and "uh", and transcripts shorten a held "theeee" to "the". So Echo listens to the raw audio as well as the words. In the browser, Silero VAD, a 136,000-parameter filler classifier (FillerNet) and a held-sound rule run through ONNX Runtime Web on every 100 ms of audio, and only the events they notice leave the device. In Chrome and Edge on a computer the browser's own recogniser supplies the words; everywhere else the voice detector cuts speech into short segments and the server transcribes them verbatim, keeping the fillers.
 
-Echo is a word-finding aid built for aphasia. It listens while you talk, notices when you get stuck on a word, and shows the word it thinks you mean on a large card you can tap to hear.
+The server's stall detector (`backend/stall_detector.py`) fires on a pause longer than your threshold, a filler, or a hedge such as "what's it called". When you go quiet for 700 ms mid-sentence it already starts one request to the word model, so by the time the pause counts as a stall the word is usually there. Each visitor gets their own session, created when the page opens its socket and deleted when it closes.
 
-**Try it:** [echo.liqianyan.com](https://echo.liqianyan.com). Four recorded examples play first, in any browser. Then Listen works by voice in every browser, or by typing; "Help me find a word" asks at any moment, and a new card can show only the first sound until tapped. My words (names and things you often reach for), History (with print and CSV export for a therapist) and Settings (text size, colours, hand, hint level, microphone, and a pause threshold you can measure by reading aloud) stay on your device.
+## Numbers
 
-## How it works
-
-```
-microphone ──► speech recognition (the browser's) ──► words ─┐
-     │                                                       ├─► stall detector ─► word model ─► card
-     └──────► on-device detector: VAD, "um"/"uh", held sounds ┘    (server)        (Gemini)
-```
-
-Echo watches for three signs that a word will not come: a pause of more than a second in the middle of a sentence, a filled pause such as "um", and a description in place of the word ("what's it called", "the thing"). Mainstream speech recognizers drop "um" from their transcripts, so Echo hears it separately: a 136,000-parameter classifier (FillerNet) and Silero VAD run in the browser through ONNX Runtime Web, and only the events they notice are sent to the server. When the speaker pauses, the server starts one speculative request to the language model, so the word is usually ready by the time the pause counts as a stall.
-
-## Results
-
-| Measure | Result | Source |
+| What was measured | Result | Where it comes from |
 |---|---|---|
-| Word prediction, 60 hand-written items, Gemini 3.5 Flash-Lite | 54/60 top-1, 58/60 top-3, 698 ms median | `eval/results/prediction_eval_gemini35flashlite.json` |
-| Model calls in a minute of speech, prefetch on pause onset | 8 to 11 (was 22 to 32 with prefetch every three words) | `eval/run_prefetch_rate.py` |
-| Live end to end through the public edge | 5/5 cases, 560 to 730 ms model time, about 60 ms of edge overhead | `scripts/e2e_live.py --url` |
-| Word prediction on real aphasic speech (APROCSA, six speakers) | 3/51 top-3, the same as a word-frequency baseline | `docs/EVAL.md` §16 |
+| Fillers caught in a synthetic conversation with 39 embedded stalls | 36 of 39, a median 540 ms before a transcript-only pause trigger | `docs/EVAL.md` §6 |
+| Intended word, 60 hand-written stalled sentences | first guess 54 of 60, top three 58 of 60, 698 ms median | `eval/results/prediction_eval_gemini35flashlite.json` |
+| Model calls in a minute of fluent speech | 8 to 11 with the pause-onset request, down from 22 to 32 | `eval/run_prefetch_rate.py` |
+| Intended word in top three on recorded aphasic speech (APROCSA, six speakers, n = 51) | 3 of 51, level with a word-frequency baseline | `docs/EVAL.md` §16 |
 
-The last row matters most. On written examples a stalled sentence usually contains enough to guess the word; in real aphasic speech it often does not, and no person with aphasia or speech-language pathologist has used Echo yet. The evaluation report in `docs/EVAL.md` has the detail.
+The last row is the one I'm working on: in conversation the stalled sentence often doesn't contain enough to guess from, which is why My words and the earlier conversation matter so much.
 
-## Run it locally
+## Run it yourself
+
+You need Python 3.11 or newer and Node 22.
 
 ```sh
+git clone https://github.com/ericyan534-dev/echo && cd echo
 python3 -m venv .venv && . .venv/bin/activate
-pip install -r requirements.txt            # add -r requirements-dev.txt for the tests and the acoustic extra
-cp .env.example .env                       # set GEMINI_API_KEY, or PREDICTOR_PROVIDER=mock
+pip install -r requirements.txt
 (cd web && npm ci && npm run build)
-uvicorn backend.app:create_app --factory --port 4530
+PREDICTOR_PROVIDER=mock uvicorn backend.app:create_app --factory --port 4530
 ```
 
-Open http://127.0.0.1:4530. For front-end work, run `npm run dev` in `web/`, which proxies `/api` and `/ws` to port 4530. Tests: `pytest`, `cd web && npm test`, `cd edge && npm test`.
+Open http://127.0.0.1:4530. The mock predictor answers from a small built-in table, so "I made some toast in the" gives toaster without any key, and the recorded examples play as they do online. For real suggestions, copy `.env.example` to `.env`, set `GEMINI_API_KEY`, and start the server without `PREDICTOR_PROVIDER=mock`.
 
-## Privacy
+The tests:
 
-In Chrome and Edge on a computer, live listening uses the browser's own speech recognition, run by the browser's maker. In other browsers the page's on-device voice detector cuts speech into short segments and sends them to Echo's server, which has a cloud model transcribe each one verbatim and keeps nothing. Echo's own filler and held-sound detector runs on the device and sends only the events it notices. To suggest a word the server sends the last few sentences of text, with the visitor's My words as hints, to a cloud language model. A session's conversation lives in server memory only until the page closes or ten minutes pass, the logs carry no speech or text, and history, My words and settings stay in the visitor's browser.
+```sh
+pip install -r requirements-dev.txt
+pytest
+(cd web && npm test)
+```
 
-## Layout
+The web tests replay the four example clips through the browser detector and check it against the Python one, so they need `ffmpeg` on the path.
 
-| Path | What |
+## What's in this repository
+
+| Path | What it holds |
 |---|---|
-| `backend/` | FastAPI server: sessions and limits, the stall detector, the prediction pipeline, the predictors |
-| `web/` | The app (Preact, TypeScript, Vite) and the browser acoustic engine |
-| `edge/` | The Cloudflare Worker in front of the server at echo.liqianyan.com |
-| `console/` | The engineering console from the hackathon, served at `/console` |
-| `eval/`, `scripts/` | Evaluation harness, training, the replay recorder and the ONNX export |
-| `extras/hardware/` | The DJI Mic 2S profiles and the GX10 and venue scripts, mounted with `ECHO_HARDWARE=on` |
-| `docs/` | Architecture, protocol, evaluation, version history; `docs/hackmit-2026/` holds the hackathon material |
+| `backend/` | The FastAPI server: sessions and limits, the stall detector, the prediction pipeline, server transcription |
+| `web/` | The app (Preact, TypeScript, Vite) and the in-browser detector |
+| `edge/` | The Cloudflare Worker that serves the app and guards the API at echo.liqianyan.com |
+| `eval/` | The evaluation harness behind `docs/EVAL.md` |
+| `scripts/` | Model training, the ONNX export, and the tools that make and record the example clips |
+| `console/` | The engineering console from HackMIT, served at `/console/` |
+| `extras/hardware/` | The DJI Mic 2S profile and the offline GX10 set-up from the hackathon, mounted with `ECHO_HARDWARE=on` |
+| `docs/` | Architecture, the socket protocol, the evaluation report, and `docs/hackmit-2026/` with the original submission |
 
-## Status and licence
+## What's next
 
-Version 1.0, a public demonstration. MIT licence.
+- Trying Echo with a speech-language pathologist and the people they work with, so the next numbers come from real conversations.
+- Prediction that uses the topic of the conversation, aimed at the APROCSA result above.
 
-<p align="center">
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset=".github/assets/divider-dark.svg">
-  <img src=".github/assets/divider-light.svg" alt="Decorative wave divider" width="1200" height="40">
-</picture>
-</p>
+## Licence
+
+MIT. Built at HackMIT 2026 by Liqian (Eric) Yan.

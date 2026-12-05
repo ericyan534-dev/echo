@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="560" viewBox="0 0 1200 560" role="img" aria-labelledby="t">
+<title id="t">How Echo gets from speech to a word card: the microphone feeds speech to text and an on-device stall listener; their words and events, or a Help request, reach the server's stall detector; the word model, started at pause onset with the conversation and My words as hints, returns the word card, and Yes or No goes into the history on the device.</title>
+<defs><pattern id="g" width="32" height="32" patternUnits="userSpaceOnUse"><path d="M32 0H0V32" fill="none" stroke="#1b2128" stroke-width="1"/></pattern></defs><rect width="1200" height="560" rx="22" fill="#12161b"/><rect width="1200" height="560" rx="22" fill="url(#g)"/>
+<defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#eef1f4"/></marker></defs>
+<rect x="30" y="220" width="180" height="120" rx="16" fill="#1c2229" stroke="#36404b" stroke-width="2"/>
+<text x="48" y="250" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="15" font-weight="700" letter-spacing=".5" fill="#aab4bf">DEVICE</text>
+<text x="48" y="278" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="22" font-weight="800" fill="#eef1f4">Microphone</text>
+<text x="48" y="306" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="17" fill="#aab4bf">or typing</text>
+<rect x="280" y="30" width="320" height="156" rx="16" fill="#1c2229" stroke="#36404b" stroke-width="2"/>
+<text x="298" y="60" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="15" font-weight="700" letter-spacing=".5" fill="#aab4bf">BROWSER OR SERVER</text>
+<text x="298" y="88" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="22" font-weight="800" fill="#eef1f4">Speech to text</text>
+<text x="298" y="116" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="17" fill="#aab4bf">the browser’s recognizer in</text>
+<text x="298" y="140" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="17" fill="#aab4bf">Chrome and Edge, the server’s</text>
+<text x="298" y="164" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="17" fill="#aab4bf">anywhere else</text>
+<rect x="280" y="206" width="320" height="156" rx="16" fill="#1c2229" stroke="#36404b" stroke-width="2"/>
+<text x="298" y="236" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="15" font-weight="700" letter-spacing=".5" fill="#aab4bf">DEVICE · ONNX</text>
+<text x="298" y="264" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="22" font-weight="800" fill="#eef1f4">Stall listener</text>
+<text x="298" y="292" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="17" fill="#aab4bf">voice activity, “um” and “uh”</text>
+<text x="298" y="316" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="17" fill="#aab4bf">(FillerNet), held sounds;</text>
+<text x="298" y="340" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="17" fill="#aab4bf">only events leave the device</text>
+<rect x="280" y="390" width="320" height="120" rx="16" fill="#eef1f4" stroke="#36404b" stroke-width="2"/>
+<text x="298" y="420" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="15" font-weight="700" letter-spacing=".5" fill="#12161b">DEVICE</text>
+<text x="298" y="448" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="22" font-weight="800" fill="#12161b">Help me find a word</text>
+<text x="298" y="476" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="17" fill="#12161b">a button that asks</text>
+<text x="298" y="500" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="17" fill="#12161b">at any moment</text>
+<rect x="660" y="196" width="240" height="168" rx="16" fill="#1c2229" stroke="#36404b" stroke-width="2"/>
+<text x="678" y="226" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="15" font-weight="700" letter-spacing=".5" fill="#aab4bf">SERVER</text>
+<text x="678" y="254" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="22" font-weight="800" fill="#eef1f4">Stall detector</text>
+<text x="678" y="282" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="17" fill="#aab4bf">a pause past your</text>
+<text x="678" y="306" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="17" fill="#aab4bf">threshold, a filler,</text>
+<text x="678" y="330" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="17" fill="#aab4bf">“what’s it called”</text>
+<rect x="950" y="24" width="220" height="166" rx="16" fill="#1c2229" stroke="#36404b" stroke-width="2"/>
+<text x="968" y="54" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="15" font-weight="700" letter-spacing=".5" fill="#aab4bf">SERVER</text>
+<text x="968" y="82" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="22" font-weight="800" fill="#eef1f4">Word model</text>
+<text x="968" y="110" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="17" fill="#aab4bf">starts at pause onset;</text>
+<text x="968" y="134" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="17" fill="#aab4bf">the conversation and</text>
+<text x="968" y="158" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="17" fill="#aab4bf">My words as hints</text>
+<rect x="950" y="220" width="220" height="130" rx="18" fill="#f0a85e"/><rect x="950" y="338" width="220" height="12" rx="6" fill="#14181d" fill-opacity=".16"/><text x="970" y="250" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="15" font-weight="700" fill="#14181d">DEVICE</text><text x="968" y="300" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="44" font-weight="800" fill="#14181d">toaster</text><text x="970" y="330" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="17" font-weight="700" fill="#14181d">tap to hear · Yes · No</text>
+<rect x="950" y="400" width="220" height="120" rx="16" fill="#1c2229" stroke="#36404b" stroke-width="2"/>
+<text x="968" y="430" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="15" font-weight="700" letter-spacing=".5" fill="#aab4bf">DEVICE</text>
+<text x="968" y="458" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="22" font-weight="800" fill="#eef1f4">History</text>
+<text x="968" y="486" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="17" fill="#aab4bf">kept on the device;</text>
+<text x="968" y="510" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="17" fill="#aab4bf">print or CSV</text>
+<path d="M210 260 L278 130" stroke="#eef1f4" stroke-width="2.5" fill="none" marker-end="url(#ah)"/>
+<path d="M210 290 L278 280" stroke="#eef1f4" stroke-width="2.5" fill="none" marker-end="url(#ah)"/>
+<path d="M600 110 L658 240" stroke="#eef1f4" stroke-width="2.5" fill="none" marker-end="url(#ah)"/><text x="650" y="160" text-anchor="middle" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="16" font-style="italic" fill="#aab4bf">words</text>
+<path d="M600 280 L658 280" stroke="#eef1f4" stroke-width="2.5" fill="none" marker-end="url(#ah)"/><text x="628" y="268" text-anchor="middle" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="16" font-style="italic" fill="#aab4bf">events</text>
+<path d="M600 450 L658 330" stroke="#eef1f4" stroke-width="2.5" fill="none" marker-end="url(#ah)"/><text x="648" y="420" text-anchor="middle" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="16" font-style="italic" fill="#aab4bf">request</text>
+<path d="M900 230 L948 120" stroke="#eef1f4" stroke-width="2.5" fill="none" marker-end="url(#ah)"/><text x="880" y="150" text-anchor="middle" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="16" font-style="italic" fill="#aab4bf">sentence</text>
+<path d="M1060 190 L1060 218" stroke="#eef1f4" stroke-width="2.5" fill="none" marker-end="url(#ah)"/>
+<path d="M1060 350 L1060 398" stroke="#eef1f4" stroke-width="2.5" fill="none" marker-end="url(#ah)"/>
+</svg>
