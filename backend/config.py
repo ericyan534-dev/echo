@@ -155,7 +155,7 @@ class Settings:
     # prefetch_pause_ms mid-sentence. "words": the original cadence, a call on
     # the first content word and then every prefetch_every words.
     prefetch_mode: str = "pause"
-    prefetch_pause_ms: int = 500
+    prefetch_pause_ms: int = 700
 
 
 def _stutter_backend() -> str:
@@ -302,7 +302,7 @@ def get_settings() -> Settings:
         sessions_per_ip_hour=int(os.getenv("SESSIONS_PER_IP_HOUR", "20")),
         hardware_extras=_flag("ECHO_HARDWARE"),
         prefetch_mode=_prefetch_mode(),
-        prefetch_pause_ms=int(os.getenv("PREFETCH_PAUSE_MS", "500")),
+        prefetch_pause_ms=int(os.getenv("PREFETCH_PAUSE_MS", "700")),
     )
 
 

@@ -1,0 +1,173 @@
+{
+  "speed": 20.0,
+  "rows": [
+    {
+      "mode": "words",
+      "wpm": 90,
+      "llm_ms": 700,
+      "stalls_per_min": 3,
+      "calls": 22,
+      "stalls": 7,
+      "calls_per_stall": 3.14,
+      "served": {
+        "prefetch": 7
+      },
+      "word_latency_ms_median": 0,
+      "word_latency_ms_max": 0
+    },
+    {
+      "mode": "pause@500",
+      "wpm": 90,
+      "llm_ms": 700,
+      "stalls_per_min": 3,
+      "calls": 13,
+      "stalls": 7,
+      "calls_per_stall": 1.86,
+      "served": {
+        "prefetch": 7
+      },
+      "word_latency_ms_median": 0,
+      "word_latency_ms_max": 0
+    },
+    {
+      "mode": "pause@700",
+      "wpm": 90,
+      "llm_ms": 700,
+      "stalls_per_min": 3,
+      "calls": 8,
+      "stalls": 7,
+      "calls_per_stall": 1.14,
+      "served": {
+        "prefetch": 7
+      },
+      "word_latency_ms_median": 0,
+      "word_latency_ms_max": 0
+    },
+    {
+      "mode": "words",
+      "wpm": 90,
+      "llm_ms": 1500,
+      "stalls_per_min": 3,
+      "calls": 22,
+      "stalls": 7,
+      "calls_per_stall": 3.14,
+      "served": {
+        "prefetch": 7
+      },
+      "word_latency_ms_median": 0,
+      "word_latency_ms_max": 1
+    },
+    {
+      "mode": "pause@500",
+      "wpm": 90,
+      "llm_ms": 1500,
+      "stalls_per_min": 3,
+      "calls": 13,
+      "stalls": 7,
+      "calls_per_stall": 1.86,
+      "served": {
+        "prefetch": 7
+      },
+      "word_latency_ms_median": 370,
+      "word_latency_ms_max": 427
+    },
+    {
+      "mode": "pause@700",
+      "wpm": 90,
+      "llm_ms": 1500,
+      "stalls_per_min": 3,
+      "calls": 8,
+      "stalls": 7,
+      "calls_per_stall": 1.14,
+      "served": {
+        "prefetch": 7
+      },
+      "word_latency_ms_median": 669,
+      "word_latency_ms_max": 785
+    },
+    {
+      "mode": "words",
+      "wpm": 150,
+      "llm_ms": 700,
+      "stalls_per_min": 3,
+      "calls": 32,
+      "stalls": 8,
+      "calls_per_stall": 4.0,
+      "served": {
+        "prefetch": 8
+      },
+      "word_latency_ms_median": 0,
+      "word_latency_ms_max": 0
+    },
+    {
+      "mode": "pause@500",
+      "wpm": 150,
+      "llm_ms": 700,
+      "stalls_per_min": 3,
+      "calls": 16,
+      "stalls": 8,
+      "calls_per_stall": 2.0,
+      "served": {
+        "prefetch": 8
+      },
+      "word_latency_ms_median": 0,
+      "word_latency_ms_max": 1
+    },
+    {
+      "mode": "pause@700",
+      "wpm": 150,
+      "llm_ms": 700,
+      "stalls_per_min": 3,
+      "calls": 11,
+      "stalls": 8,
+      "calls_per_stall": 1.38,
+      "served": {
+        "prefetch": 8
+      },
+      "word_latency_ms_median": 0,
+      "word_latency_ms_max": 0
+    },
+    {
+      "mode": "words",
+      "wpm": 150,
+      "llm_ms": 1500,
+      "stalls_per_min": 3,
+      "calls": 32,
+      "stalls": 8,
+      "calls_per_stall": 4.0,
+      "served": {
+        "prefetch": 8
+      },
+      "word_latency_ms_median": 0,
+      "word_latency_ms_max": 0
+    },
+    {
+      "mode": "pause@500",
+      "wpm": 150,
+      "llm_ms": 1500,
+      "stalls_per_min": 3,
+      "calls": 16,
+      "stalls": 8,
+      "calls_per_stall": 2.0,
+      "served": {
+        "prefetch": 8
+      },
+      "word_latency_ms_median": 408,
+      "word_latency_ms_max": 436
+    },
+    {
+      "mode": "pause@700",
+      "wpm": 150,
+      "llm_ms": 1500,
+      "stalls_per_min": 3,
+      "calls": 11,
+      "stalls": 8,
+      "calls_per_stall": 1.38,
+      "served": {
+        "prefetch": 8
+      },
+      "word_latency_ms_median": 684,
+      "word_latency_ms_max": 769
+    }
+  ]
+}
