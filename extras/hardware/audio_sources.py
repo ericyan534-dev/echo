@@ -79,7 +79,7 @@ PROFILES: tuple[AudioProfile, ...] = (
             "AEC/NS/AGC are redundant and AGC would erase the level evidence "
             "the speaker gate reads. TTS bleed is handled by the page dropping "
             "PCM while it speaks (frontend flushPCM), not by AEC. Measured "
-            "numbers: docs/MICROPHONE.md, 'DJI Mic 2S -- measured compatibility'."
+            "numbers: extras/hardware/MICROPHONE.md, 'DJI Mic 2S -- measured compatibility'."
         ),
     ),
     AudioProfile(

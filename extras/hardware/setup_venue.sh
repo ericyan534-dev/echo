@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# One-command venue bootstrap for Echo -- bash mirror of scripts/setup_venue.ps1
+# One-command venue bootstrap for Echo -- bash mirror of extras/hardware/setup_venue.ps1
 # for a borrowed non-Windows laptop. Simpler than the PS1: same checks, same
 # ASCII [PASS]/[FAIL] lines, same summary block. Idempotent -- safe to re-run.
 #
 # Usage:
-#   ./scripts/setup_venue.sh [--with-dev] [--with-e2e]
+#   ./extras/hardware/setup_venue.sh [--with-dev] [--with-e2e]
 #
 #   --with-dev   also install requirements-dev.txt (pytest + eval extras;
 #                needed for the pytest check below)

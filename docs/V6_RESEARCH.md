@@ -361,7 +361,7 @@ NumPy-2 ABI warning to check). *Effort:* 3 h.
 
 **7. Calibrate to the DJI Mic 2S, not the podcast prior.** Record 2 min wearer +
 2 min partner across a table with the DJI lav and the laptop mic
-(`scripts/mic_probe.py`), measure real level separation / SNR, then pick
+(`extras/hardware/mic_probe.py`), measure real level separation / SNR, then pick
 `STUTTER_SCALE` on the DJI recording (`eval/calibrate_stutter_frames.py`) at the
 2% clean-fire budget, and only then decide `WEARER_GATE`. *Gain:* lowering
 `ACOUSTIC_CONF` 0.75→0.70 buys clip recall 0.844→0.863 for 5.8→6.4 false

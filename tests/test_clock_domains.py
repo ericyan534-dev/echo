@@ -150,15 +150,26 @@ def test_ws_words_and_ticks_arrive_on_the_session_clock(monkeypatch):
     import backend.app as app_mod
     from fastapi.testclient import TestClient
     sess, clock = _session(monkeypatch)
-    monkeypatch.setattr(app_mod, "get_session", lambda: sess)
     seen = []
 
     async def record(item):
         seen.append(item)
 
-    sess.pipeline.handle = record
+    app = app_mod.create_app()
+    registry = app.state.registry
+    real_open = registry.open
+
+    def open_and_record(claims, on_exhausted):
+        live = real_open(claims, on_exhausted)
+        live.session = sess          # the fake-clocked session stands in
+        sess.pipeline.handle = record
+        return live
+
+    registry.open = open_and_record
     clock.t = 1050.0
-    with TestClient(app_mod.app) as client, client.websocket_connect("/ws") as ws:
+    client = TestClient(app)
+    token = client.post("/api/session", json={"mode": "live"}).json()["token"]
+    with client.websocket_connect(f"/ws?token={token}") as ws:
         ws.send_json({"type": "word", "text": "bread", "start_ms": 1000, "end_ms": 1280,
                       "is_final": True})
         ws.send_json({"type": "silence", "at_ms": 2800})

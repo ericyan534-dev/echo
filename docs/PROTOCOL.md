@@ -48,7 +48,7 @@ socket**. Only `WebSocketDisconnect` ends the connection.
 
 ## `GET /api/audio/sources` · `POST /api/audio/source` — which microphone
 
-`backend/audio_sources.py` is a registry of known capture hardware. The bytes on
+`extras/hardware/audio_sources.py` is a registry of known capture hardware. The bytes on
 `/ws/audio` are identical whichever mic produced them; what differs is what the
 mic points at, which decides which browser processing to request and whether the
 level-based speaker gate means anything.

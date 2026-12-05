@@ -145,7 +145,7 @@ result sets kept. `docs/EVAL.md` is generated output: to change it, edit
 | DeepSeek (default) | `PREDICTOR_PROVIDER=deepseek`, `DEEPSEEK_API_KEY=…`, `DEEPSEEK_MODEL=deepseek-flash` |
 | Gemini | `PREDICTOR_PROVIDER=gemini`, `GEMINI_API_KEY=…`, `GEMINI_MODEL=gemini-3.5-flash` |
 | Claude | `PREDICTOR_PROVIDER=claude`, `ANTHROPIC_API_KEY=…` (`pip install anthropic`) |
-| Fully offline (local LLM) | `PREDICTOR_PROVIDER=local` (see [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md)) |
+| Fully offline (local LLM) | `PREDICTOR_PROVIDER=local` (see [`extras/hardware/DEPLOYMENT-OFFLINE.md`](extras/hardware/DEPLOYMENT-OFFLINE.md)) |
 | No key / quick look | `PREDICTOR_PROVIDER=mock` |
 
 Higher-recall detector on a GPU machine: `STUTTER_BACKEND=ssl ACOUSTIC_DEVICE=cuda`
@@ -167,7 +167,7 @@ ordinary audio input that the console recognises and auto-prefers over the
 laptop array. Same bytes on `/ws/audio` either way — the capsule is just 5 cm
 from the mouth instead of on the table. Measured compatibility, the browser
 constraints the console applies, and what may and may not be claimed:
-[`docs/MICROPHONE.md`](docs/MICROPHONE.md).
+[`extras/hardware/MICROPHONE.md`](extras/hardware/MICROPHONE.md).
 
 ## Docs
 
@@ -177,12 +177,12 @@ entry points:
 | File | What |
 |---|---|
 | [`docs/PITCH.md`](docs/PITCH.md) | Echo in one page: problem, claim, what is and isn't proven |
-| [`docs/DEMO_SCRIPT.md`](docs/DEMO_SCRIPT.md) | The 4-beat live demo + fallback drill + video script + prep |
-| [`docs/MICROPHONE.md`](docs/MICROPHONE.md) | The DJI Mic 2S as input: measured compatibility, console profile, audio tiers |
+| [`docs/hackmit-2026/DEMO_SCRIPT.md`](docs/hackmit-2026/DEMO_SCRIPT.md) | The 4-beat live demo + fallback drill + video script + prep |
+| [`extras/hardware/MICROPHONE.md`](extras/hardware/MICROPHONE.md) | The DJI Mic 2S as input: measured compatibility, console profile, audio tiers |
 | [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | Dual-channel design, data flow, failure modes |
 | [`docs/PROTOCOL.md`](docs/PROTOCOL.md) | Complete WebSocket + REST wire reference |
 | [`docs/EVAL.md`](docs/EVAL.md) | Generated metrics — the source of truth for any number |
-| [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) | Offline stack + the GX10 private appliance |
+| [`extras/hardware/DEPLOYMENT-OFFLINE.md`](extras/hardware/DEPLOYMENT-OFFLINE.md) | Offline stack + the GX10 private appliance |
 | [`docs/VERSIONS.md`](docs/VERSIONS.md) | Version history; the v6 entry is the latest |
 
 Also: [`eval/record_protocol.md`](eval/record_protocol.md) (self-recorded

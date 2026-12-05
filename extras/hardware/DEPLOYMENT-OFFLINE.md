@@ -79,7 +79,7 @@ headroom); **~12.3 tok/s** median, TTFT ~0.82 s; per-generation (64 tok) median
 `--n-gpu-layers 56` is measured, not guessed: the fastest rung that still leaves
 ~1 GB headroom. Pushing to 60+ can *look* like it loads but the driver silently
 spills weights over PCIe and runs ~7× slower while reporting the GPU idle (see
-`DEFAULT_NGL` in `scripts/setup_local_llm.py`). Re-tune with `--tune`.
+`DEFAULT_NGL` in `extras/hardware/setup_local_llm.py`). Re-tune with `--tune`.
 
 **Offline prediction accuracy** (frozen 60-item set through
 `PREDICTOR_PROVIDER=local`, scored by `eval/run_prediction_eval.py`, written to
@@ -196,7 +196,7 @@ The GX10 is Arm64, not x86 — use the Arm CUDA builds:
    wheels for `torch`/`torchaudio` from NVIDIA's index (Windows wheels do not apply).
 3. **Local LLM:** build `llama.cpp` for Arm+CUDA (`cmake -DGGML_CUDA=on`) and run
    `llama-server`; with 128 GB you can load a much larger model than the laptop's
-   Qwen 27B. `scripts/setup_local_llm.py` documents the stack.
+   Qwen 27B. `extras/hardware/setup_local_llm.py` documents the stack.
 4. **STT:** CrisperWhisper via `faster-whisper` / CTranslate2 (aarch64), model in
    `models/crisperwhisper/`.
 5. **Run it offline:**
@@ -206,7 +206,7 @@ The GX10 is Arm64, not x86 — use the Arm CUDA builds:
    ```
    No API key, no internet; the console connects over the router.
 
-**Push-button:** `bash scripts/gx10_bringup.sh` runs all five steps, verifying
+**Push-button:** `bash extras/hardware/gx10_bringup.sh` runs all five steps, verifying
 aarch64 + CUDA + torch + a CUDA `llama-server` + a GGUF (stopping with the exact
 fix if any is missing), then launching llama-server (all layers on GPU) and Echo.
 `--check` verifies only; `--stop` tears it down. Written against DGX OS docs; it
@@ -232,21 +232,21 @@ reachable, user `asus`) was reached over SSH and set up this far:
   print(torch.cuda.is_available())"`; if it is False on the GB10 (Blackwell),
   fall back to the CUDA-13 wheel index or the NGC PyTorch container.
 
-Remaining ordered steps (all scripted in `scripts/gx10_bringup.sh`, which checks
+Remaining ordered steps (all scripted in `extras/hardware/gx10_bringup.sh`, which checks
 each prerequisite and stops with the fix):
 
 1. Finish `torch`/`torchaudio` (CUDA), then `pip install -r requirements.txt`.
 2. Copy the gitignored SSL weight `models/stutternet_ssl_v2.pt` (~118 MB) over
    SFTP from the laptop (not in `git archive`). `models/fillernet.pt` came with
    the repo.
-3. Local LLM: download a GGUF on the box (`scripts/setup_local_llm.py`) — with
+3. Local LLM: download a GGUF on the box (`extras/hardware/setup_local_llm.py`) — with
    128 GB you can run a much larger model than Qwen 27B — or SFTP the laptop's
    `models/gguf/*.gguf`; build `llama-server` for CUDA (`cmake -S <llama.cpp> -B
    build -DGGML_CUDA=on && cmake --build build -t llama-server`; CUDA 13 toolkit
    is present, put `/usr/local/cuda-13.0/bin` on PATH).
 4. CrisperWhisper STT: `pip`-install faster-whisper / CTranslate2 (aarch64);
    model downloads on first use, or SFTP `models/crisperwhisper/`.
-5. Launch `bash scripts/gx10_bringup.sh`. Confirm `http://<gx10-ip>:8000/healthz`
+5. Launch `bash extras/hardware/gx10_bringup.sh`. Confirm `http://<gx10-ip>:8000/healthz`
    shows `"provider":"local"`, `"acoustic_backend":"ssl"`,
    `"acoustic_device":"cuda"`, and a CrisperWhisper `asr`. Open the console from
    a laptop on the same router.

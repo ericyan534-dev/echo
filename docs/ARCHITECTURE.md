@@ -224,7 +224,7 @@ point (`docs/ROADMAP.md`).
 | Named checkpoint (`STUTTER_MODEL`/`_BACKEND`) missing | `FileNotFoundError` at connect — an explicit request is not degraded | `AcousticStream.__init__` |
 | `STUTTER_BACKEND=ssl` on CPU | Refused at startup (438 ms/hop is a stalled session); `STUTTER_ALLOW_CPU=on` for offline checks only | `config.get_settings` |
 | No/invalid API key, missing SDK | Falls back to `MockPredictor`; UI shows "mock fallback" | `session.make_predictor` |
-| DJI Mic 2S present | Browser `AudioWorklet` feeds `/ws/audio` from the receiver (auto-preferred via `GET /api/audio/sources`) | `frontend/app.js`, `backend/audio_sources.py` |
+| DJI Mic 2S present | Browser `AudioWorklet` feeds `/ws/audio` from the receiver (auto-preferred via `GET /api/audio/sources`) | `frontend/app.js`, `extras/hardware/audio_sources.py` |
 | No DJI | Same worklet from the laptop array; the level-based speaker gate loses its physical basis | `frontend/app.js` |
 | No mic / permission lost | **⌨ Simulate** tab drives the identical pipeline | `frontend/` |
 | Venue Wi-Fi dies | Hotspot for the predictor; worst case `PREDICTOR_PROVIDER=mock` + Simulate is fully offline | — |
@@ -234,7 +234,7 @@ point (`docs/ROADMAP.md`).
 Audio-source ladder in one line: **DJI Mic 2S (on the speaker) → laptop mic
 (on the table) → Simulate (no mic)**. Which one is capturing is reported by
 `POST /api/audio/source` and `/healthz` `audio_source`; measured DJI numbers in
-`docs/MICROPHONE.md`.
+`extras/hardware/MICROPHONE.md`.
 
 ## Empirical verification to capture (5 min — the thesis made visible)
 

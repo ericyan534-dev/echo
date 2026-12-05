@@ -9,9 +9,9 @@
 # aarch64 Blackwell box from the dev laptop -- read the notes it prints.
 #
 # Usage (on the GX10, from the repo root):
-#   bash scripts/gx10_bringup.sh            # check + launch
-#   bash scripts/gx10_bringup.sh --check    # verify prerequisites only
-#   bash scripts/gx10_bringup.sh --stop     # stop llama-server + uvicorn
+#   bash extras/hardware/gx10_bringup.sh            # check + launch
+#   bash extras/hardware/gx10_bringup.sh --check    # verify prerequisites only
+#   bash extras/hardware/gx10_bringup.sh --stop     # stop llama-server + uvicorn
 #
 # Env overrides: GGUF=/path/model.gguf  NGL=999  PORT=8000  LLAMA_PORT=8080
 set -euo pipefail
@@ -87,7 +87,7 @@ GGUF="${GGUF:-}"
 if [ -z "$GGUF" ]; then
   GGUF="$(ls -S models/gguf/*.gguf 2>/dev/null | head -1 || true)"
 fi
-[ -n "$GGUF" ] && [ -f "$GGUF" ] || die "no GGUF found. Put one under models/gguf/ (see scripts/setup_local_llm.py) or pass GGUF=/path/model.gguf. On 128 GB you can run a much larger model than the laptop demo."
+[ -n "$GGUF" ] && [ -f "$GGUF" ] || die "no GGUF found. Put one under models/gguf/ (see extras/hardware/setup_local_llm.py) or pass GGUF=/path/model.gguf. On 128 GB you can run a much larger model than the laptop demo."
 echo "GGUF: $GGUF"
 [ -d models/crisperwhisper ] || echo "  NOTE: models/crisperwhisper/ absent -- CrisperWhisper STT will fall back; browser STT still works."
 
@@ -126,4 +126,4 @@ curl -s "http://127.0.0.1:${PORT}/healthz"
 echo
 echo "Open http://<gx10-ip>:${PORT} in Chrome on a device on the same router."
 echo "Nothing leaves the box: predictor=local, acoustic=ssl/cuda, stt=crisper."
-echo "Stop with: bash scripts/gx10_bringup.sh --stop"
+echo "Stop with: bash extras/hardware/gx10_bringup.sh --stop"

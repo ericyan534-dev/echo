@@ -56,7 +56,7 @@ RESULTS = ROOT / "eval" / "results" / "predictor_latency_bench.json"
 
 # Deliberately NOT drawn from the frozen eval set: this bench is re-run freely
 # and the freeze protocol forbids reacting to those items. Themes match the
-# live demo beats (docs/DEMO_SCRIPT.md).
+# live demo beats (docs/hackmit-2026/DEMO_SCRIPT.md).
 FRAGMENTS = [
     {"name": "name-from-context",
      "context": ["My sister Maria visited yesterday.", "She wants me to call her."],

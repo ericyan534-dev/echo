@@ -14,7 +14,7 @@ speaker louder than the room, which is exactly what the level-based speaker gate
 
 ## How the console treats it
 
-- **Recognition.** `backend/audio_sources.py` (served as `GET /api/audio/sources`)
+- **Recognition.** `extras/hardware/audio_sources.py` (served as `GET /api/audio/sources`)
   and the fallback `PROFILES` table in `frontend/console.js` carry a
   `dji-mic-2s` profile matched by label regex `wireless\s*mic\s*rx|\bdji\b`.
   Windows enumerates the receiver as `Wireless Mic Rx`; macOS/Chrome label it
@@ -38,7 +38,7 @@ speaker louder than the room, which is exactly what the level-based speaker gate
 
 ## Measured compatibility
 
-Regenerate with `scripts/mic_probe.py` (`--list`; then `--device "Wireless Mic
+Regenerate with `extras/hardware/mic_probe.py` (`--list`; then `--device "Wireless Mic
 Rx" --compare Realtek --seconds 20 --floor-dbfs -61 --json mic_probe.json`).
 `--compare` opens both devices simultaneously so the two microphones hear the
 same program at the same moment.
@@ -96,7 +96,7 @@ DJI-vs-array accuracy comparison needs the held-vowel protocol
   the two channels are only known to be identical with one transmitter
   (WDM-KS exposes separate Mic 1 / Mic 2 pins).
 - Every number above came from music program and room tone, not from a person
-  stalling; re-run `scripts/mic_probe.py` for any new figure rather than
+  stalling; re-run `extras/hardware/mic_probe.py` for any new figure rather than
   extrapolating.
 
 ## Demo-day check

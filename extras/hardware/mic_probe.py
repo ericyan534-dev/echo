@@ -5,7 +5,7 @@ One committed diagnostic in place of the ad-hoc scripts used to bring up the
 DJI Mic 2S receiver. It answers, with numbers rather than a green light:
 
   1. Which input devices exist, and which is the DJI Mic 2S
-     (backend/audio_sources.py: the DJI receiver enumerates on Windows as
+     (extras/hardware/audio_sources.py: the DJI receiver enumerates on Windows as
      "Wireless Mic Rx", USB VID_2CA3 PID_4015; the laptop array as Realtek).
   2. What the device actually delivers: per-channel level / DC / clipping /
      dead-zero counts, inter-channel correlation (a receiver that duplicates
@@ -20,14 +20,14 @@ DJI Mic 2S receiver. It answers, with numbers rather than a green light:
 
 --compare opens a second device SIMULTANEOUSLY (two PortAudio streams) so
 two microphones hear the same program at the same moment; that is how the
-numbers in docs/MICROPHONE.md ("DJI Mic 2S -- measured compatibility") were
+numbers in extras/hardware/MICROPHONE.md ("DJI Mic 2S -- measured compatibility") were
 produced. --wav-in analyses an existing 16 kHz capture instead of recording.
 
 Usage (run from the repo root so models/stutternet.pt resolves):
-  python scripts/mic_probe.py --list
-  python scripts/mic_probe.py --device 11 --seconds 20 --wav-out capture.wav
-  python scripts/mic_probe.py --device 11 --compare 12 --seconds 20 --floor-dbfs -61
-  python scripts/mic_probe.py --wav-in capture.wav
+  python extras/hardware/mic_probe.py --list
+  python extras/hardware/mic_probe.py --device 11 --seconds 20 --wav-out capture.wav
+  python extras/hardware/mic_probe.py --device 11 --compare 12 --seconds 20 --floor-dbfs -61
+  python extras/hardware/mic_probe.py --wav-in capture.wav
 
 Exit codes: 0 ok, 1 usage / device error, 2 sounddevice or soxr missing.
 Output is ASCII only: device names on a localised Windows contain non-ASCII
@@ -64,7 +64,7 @@ except ImportError as exc:
     sys.exit(2)
 
 try:
-    from backend.audio_sources import match_profile
+    from extras.hardware.audio_sources import match_profile
 except Exception:  # pragma: no cover - run outside the repo
     match_profile = None  # type: ignore[assignment]
 

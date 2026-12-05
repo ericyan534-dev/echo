@@ -23,6 +23,9 @@ class Prediction:
     trigger: str
     latency_ms: float = 0.0
     served: str = "live"   # "live" | "prefetch" | "prefetch-stale" (live call failed; cache served as fallback) | "reject" (re-predicted after the speaker rejected word(s))
+    # False only for the early first word of a streamed answer; the full
+    # list follows as a final prediction for the same stall.
+    final: bool = True
 
 
 # --- transcript stream items (what an STT provider yields) ---------------

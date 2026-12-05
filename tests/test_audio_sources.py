@@ -1,4 +1,5 @@
-"""Capture-hardware registry (backend/audio_sources.py) and its endpoints.
+"""Capture-hardware registry (extras/hardware/audio_sources.py) and its
+operator endpoints, mounted only with ECHO_HARDWARE=on.
 
 The matcher must find the ASCII endpoint name inside a localised Windows
 label, prefer the specific wireless-lav profile over the generic onboard
@@ -15,20 +16,21 @@ import math
 import pytest
 from fastapi.testclient import TestClient
 
-from backend.app import app
-from backend.audio_sources import (
+from backend.app import create_app
+from extras.hardware import routes as hardware_routes
+from extras.hardware.audio_sources import (
     KINDS, PROFILES, AudioSource, get_profile, match_profile, profiles_payload,
 )
-from backend.session import reset_session
 
 
 @pytest.fixture
 def client(monkeypatch):
     monkeypatch.setenv("PREDICTOR_PROVIDER", "mock")
     monkeypatch.setenv("PREFETCH", "off")
-    reset_session()
-    yield TestClient(app)
-    reset_session()
+    monkeypatch.setenv("ECHO_HARDWARE", "on")
+    hardware_routes._last_source.clear()
+    yield TestClient(create_app())
+    hardware_routes._last_source.clear()
 
 
 # ---------------------------------------------------------------- matcher
@@ -167,9 +169,16 @@ def test_get_sources_lists_every_profile(client):
     assert dji["constraints"]["autoGainControl"] is False
 
 
-def test_healthz_and_config_report_no_source_before_any_post(client):
-    assert client.get("/healthz").json()["audio_source"] is None
-    assert client.get("/api/config").json()["audio_source"] is None
+def test_no_source_before_any_post(client):
+    assert client.get("/api/audio/source").json() is None
+
+
+def test_routes_are_absent_without_the_hardware_flag(monkeypatch):
+    monkeypatch.setenv("PREDICTOR_PROVIDER", "mock")
+    monkeypatch.delenv("ECHO_HARDWARE", raising=False)
+    plain = TestClient(create_app())
+    assert plain.get("/api/audio/sources").status_code in (404, 405)
+    assert "audio_source" not in plain.get("/api/config").json()
 
 
 def test_post_source_is_stored_and_surfaced(client):
@@ -182,12 +191,11 @@ def test_post_source_is_stored_and_surfaced(client):
     assert echoed["kind"] == "lav-wireless"
     assert echoed["floor_dbfs"] == pytest.approx(-61.0)
 
-    h = client.get("/healthz").json()
-    assert h["audio_source"]["profile_id"] == "dji-mic-2s"
-    assert h["audio_source"]["deviceId"] == "dev-1"
-    assert h["audio_source"]["wearer_gate_recommended"] is True
+    h = client.get("/api/audio/source").json()
+    assert h["profile_id"] == "dji-mic-2s"
+    assert h["deviceId"] == "dev-1"
+    assert h["wearer_gate_recommended"] is True
     cfg = client.get("/api/config").json()
-    assert cfg["audio_source"] == h["audio_source"]
     assert "wearer_gate" in cfg and isinstance(cfg["wearer_gate"], bool)
 
 
@@ -195,7 +203,7 @@ def test_post_source_replaces_previous(client):
     client.post("/api/audio/source", json={"label": "Wireless Mic Rx"})
     client.post("/api/audio/source", json={
         "label": "Microphone Array (Realtek(R) Audio)", "deviceId": "dev-2"})
-    src = client.get("/healthz").json()["audio_source"]
+    src = client.get("/api/audio/source").json()
     assert src["profile_id"] == "laptop-array"
     assert src["wearer_gate_recommended"] is False
 
@@ -214,7 +222,7 @@ def test_post_source_rejects_unknown_profile_and_missing_label(client):
     r = client.post("/api/audio/source", json={"deviceId": "only"})
     assert r.status_code == 400
     # a rejected report must not clobber the stored source
-    assert client.get("/healthz").json()["audio_source"] is None
+    assert client.get("/api/audio/source").json() is None
 
 
 def test_post_source_does_not_touch_thresholds(client):

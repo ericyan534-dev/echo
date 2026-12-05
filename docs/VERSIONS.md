@@ -640,12 +640,12 @@ answers three questions with numbers before any of the v6 items are touched.
   (every served prediction, JSON export), and a Settings page that reads the
   server runtime from `/healthz` and `/api/config`. Every element ID
   `app.js` binds to is preserved; `frontend/console.js` owns the shell.
-- **DJI Mic 2S as the on-speaker audio tier.** `backend/audio_sources.py`
+- **DJI Mic 2S as the on-speaker audio tier.** `extras/hardware/audio_sources.py`
   carries microphone profiles; `GET /api/audio/sources` and
   `POST /api/audio/source` let the console report what is feeding the
   server, and `/healthz` shows it. The console auto-prefers the recognised
   lav and passes its capture constraints (DJI: AEC, NS and AGC off, one
-  channel). `scripts/mic_probe.py` reproduces every DJI number in
+  channel). `extras/hardware/mic_probe.py` reproduces every DJI number in
   `MICROPHONE.md`. Measured, both mics open at once, music as the program:
   DJI level at the capsule **+4.8 / +5.5 dB** over the laptop array, but the
   array's idle floor is 12 dB lower, so the SNR proxy favours the array;
@@ -727,7 +727,7 @@ protocol found two independent faults, each fixed with a failing test first
   `[]`. `FailoverPredictor` now races DeepSeek against Gemini (hedge at 1.2 s,
   hand-off on empty/error, bounded at 3.5 s) via `PREDICTOR_FALLBACKS`;
   `/healthz` shows the chain.
-- **`scripts/run_live.ps1`** pins the whole live stack so a restart cannot drop
+- **`extras/hardware/run_live.ps1`** pins the whole live stack so a restart cannot drop
   a knob. Verified: **7/7** cold stalls at human cadence produced a word
   (bus / watering can / grill ...), across simulated reloads. Two stalls
   inside 4 s of each other are still one suggestion -- that is the min-gap,
@@ -754,7 +754,7 @@ protocol found two independent faults, each fixed with a failing test first
 | split stability under corpus growth | `tests/test_split_stability.py` |
 | Gemini model and thinking-setting comparison | `eval/compare_gemini_models.py` |
 | predictor transport latency (`GEMINI_STREAM`) | `eval/bench_predictor_latency.py` |
-| DJI Mic 2S capture, floor, pipeline timing | `scripts/mic_probe.py` |
+| DJI Mic 2S capture, floor, pipeline timing | `extras/hardware/mic_probe.py` |
 
 Corpus provenance, and what each corpus forbids claiming, is in
 [`DATA_PROVENANCE.md`](DATA_PROVENANCE.md).

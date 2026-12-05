@@ -1,157 +1,100 @@
-"""FastAPI app — two WebSocket endpoints joined by one EchoSession:
+"""FastAPI app: one session per visitor, two optional sockets per session.
 
-  /ws         UI protocol (JSON): word / silence / turn_end / context / reject
-              / ping in; prediction / acoustic_event / pong out.
-  /ws/audio   binary PCM16 @ 16 kHz mono in (browser AudioWorklet capturing
-              the DJI Mic 2S or the laptop mic) -> acoustic stall channel.
+  POST /api/session   {"mode": "live" | "replay"} -> a signed token, or a
+                      plain state ("paused", "budget_exhausted", "busy",
+                      "rate_limited") the page can show in words.
+  /ws?token=...       the page's JSON protocol (docs/PROTOCOL.md): word /
+                      silence / turn_end / acoustic / context / reject / ping
+                      in; prediction / budget_exhausted / session_end / pong
+                      out.
+  /ws/audio?token=... optional binary PCM16 @ 16 kHz for server-side acoustic
+                      detection (needs the acoustic extra, i.e. torch). The
+                      public app runs detection in the browser and never
+                      opens it.
+  /api/status         public: is live listening available right now.
+  /healthz            liveness for the host.
 
-Runs out-of-the-box: missing API key falls back to MockPredictor; missing
-FillerNet checkpoint leaves the prolongation rule active.
+Start with:  uvicorn backend.app:create_app --factory
 """
 from __future__ import annotations
 
 import asyncio
+import json
 import logging
 import math
+import time
 from contextlib import asynccontextmanager
 from pathlib import Path
 
-from fastapi import FastAPI, HTTPException, WebSocket, WebSocketDisconnect
-from starlette.websockets import WebSocketState
-from fastapi.responses import HTMLResponse
+from fastapi import FastAPI, Request, WebSocket, WebSocketDisconnect
+from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
+from starlette.websockets import WebSocketState
 
-from .audio_sources import AudioSource, profiles_payload
-from .config import get_settings
-from .schemas import SilenceTick, TurnEnd, Word
-from .session import get_session, make_predictor
+from . import __version__
+from .config import Settings, get_settings
+from .predictor.recorded import RecordedPredictor
+from .registry import LiveSession, Registry
+from .schemas import AcousticEvent, SilenceTick, TurnEnd, Word
+from .security import TokenBucket, client_address, secret_matches, verify_token
+from .session import make_predictor
 
 log = logging.getLogger("echo")
 
+ROOT = Path(__file__).resolve().parent.parent
+CONSOLE_DIR = ROOT / "console"
+WEB_DIR = ROOT / "web" / "dist"
 
-def _prewarm_sync() -> None:
-    """Synchronous pre-warm: run in a thread via asyncio.to_thread."""
-    from .acoustic.stream import AcousticStream, warm_vad
+# Input bounds. A word is one token from a speech recognizer; nothing real is
+# longer than this. Context lines are the visitor's own "my words" hints.
+MAX_MESSAGE_CHARS = 16_384
+MAX_WORD_CHARS = 48
+MAX_CONTEXT_LINES = 12
+MAX_CONTEXT_CHARS = 200
+MAX_AUDIO_FRAME = 16_000              # bytes: half a second of PCM16 @ 16 kHz
+MSG_RATE, MSG_BURST = 40.0, 120.0     # JSON messages per second per socket
+AUDIO_RATE, AUDIO_BURST = 30.0, 60.0  # audio frames per second per socket
+ACOUSTIC_KINDS = ("filler", "prolongation")
 
-    warm_vad()
-    log.info("Pre-warm: VAD weights loaded")
-    s = get_settings()
-    if s.acoustic_model and Path(s.acoustic_model).exists():
-        # Same device as the live streams, or the cache key differs and every
-        # connection pays its own torch.load anyway (see _get_fillernet).
-        AcousticStream(model_path=s.acoustic_model, device=s.acoustic_device)
-        log.info("Pre-warm: FillerNet checkpoint loaded from %s", s.acoustic_model)
-    if s.asr_provider == "crisper":
-        # Weights AND one throwaway decode: the first CUDA generate() compiles
-        # kernels and allocates workspace, seconds of it, and it would
-        # otherwise land on the speaker's first sentence.
-        from .stt.verbatim import warm_asr
-
-        warm_asr(s.asr_model, s.asr_device, s.asr_compute_type)
-        log.info("Pre-warm: CrisperWhisper '%s' ready", s.asr_model)
-
-
-@asynccontextmanager
-async def _lifespan(app: FastAPI):
-    """Fire-and-forget background pre-warm so startup is never blocked."""
-    async def _prewarm():
-        try:
-            await asyncio.to_thread(_prewarm_sync)
-        except Exception as exc:  # silero absent, network error, etc.
-            log.warning("Pre-warm failed (non-fatal, lazy load will apply): %s", exc)
-
-    # keep a strong reference so the task can't be GC'd before it completes
-    app.state.prewarm_task = asyncio.create_task(_prewarm())
-    yield
+# WebSocket close codes the page understands.
+CLOSE_UNAUTHORIZED = 4401
+CLOSE_FORBIDDEN = 4403
+CLOSE_NOT_PAIRED = 4404
+CLOSE_RATE = 4429
+CLOSE_NO_ACOUSTIC = 4501
 
 
-app = FastAPI(title="Echo — aphasia word-finding co-pilot", lifespan=_lifespan)
-
-_FRONTEND = Path(__file__).resolve().parent.parent / "frontend"
-
-
-@app.get("/healthz")
-def healthz():
-    s = get_settings()
-    model = {"gemini": s.gemini_model, "claude": s.claude_model,
-             "deepseek": s.deepseek_model, "local": s.local_llm_model}.get(s.predictor_provider, "(mock)")
-    active = type(make_predictor(s)).__name__
-    sess = get_session()
-    # StutterNet supersedes FillerNet when its checkpoint exists, so report
-    # which one is actually loaded rather than which one is configured -- the
-    # frontend chip says "acoustic: full" off this string, and it must not
-    # claim a five-type model when a four-class one is running.
-    if s.stutter_model and Path(s.stutter_model).exists():
-        acoustic = "stutternet+prolongation"
-    elif s.acoustic_model and Path(s.acoustic_model).exists():
-        acoustic = "fillernet+prolongation"
-    else:
-        acoustic = "prolongation-only"
-    return {
-        "status": "ok",
-        "provider": s.predictor_provider,
-        "model": model,
-        "active_predictor": active,
-        # Provider failover chain (PREDICTOR_FALLBACKS), so an operator can see
-        # at a glance that a DeepSeek outage will be answered by Gemini.
-        "fallbacks": list(getattr(s, "predictor_fallbacks", ())),
-        "acoustic": acoustic,
-        # Which backend and which device, because "stutternet+prolongation"
-        # alone cannot tell an operator whether WavLM is on the GPU or the CNN
-        # is on the CPU -- and those differ by 0.07 AP on Block and 400 ms.
-        "acoustic_backend": (s.stutter_backend
-                             if acoustic.startswith("stutternet") else "n/a"),
-        "acoustic_device": s.acoustic_device,
-        "asr": (("%s/%s" % (s.asr_model, s.asr_mode))
-                if s.asr_provider == "crisper" else "browser"),
-        "prefetch": s.prefetch,
-        # The microphone the page reported it is capturing through (null until
-        # the first POST /api/audio/source). See backend/audio_sources.py.
-        "audio_source": sess.audio_source.to_dict() if sess.audio_source else None,
-    }
+def _missing_for_production(s: Settings) -> list[str]:
+    missing = []
+    keys = {"gemini": s.gemini_api_key, "claude": s.claude_api_key,
+            "deepseek": s.deepseek_api_key}
+    names = {"gemini": "GEMINI_API_KEY", "claude": "ANTHROPIC_API_KEY",
+             "deepseek": "DEEPSEEK_API_KEY"}
+    if s.predictor_provider in keys and not keys[s.predictor_provider]:
+        missing.append(names[s.predictor_provider])
+    if s.predictor_provider in ("mock", "stub"):
+        missing.append("PREDICTOR_PROVIDER (mock is for tests)")
+    for name, value in (("EDGE_SECRET", s.edge_secret),
+                        ("SESSION_SECRET", s.session_secret),
+                        ("ALLOWED_ORIGINS", s.allowed_origins)):
+        if not value:
+            missing.append(name)
+    return missing
 
 
-# --------------------------------------------------------------------------
-@app.get("/api/audio/sources")
-async def api_audio_sources():
-    """Known capture-hardware profiles: match patterns, the getUserMedia
-    constraints to request, and whether the speaker gate means anything on
-    that hardware. The page uses this to auto-prefer the DJI Mic 2S lav
-    over the laptop array."""
-    return profiles_payload()
-
-
-@app.post("/api/audio/source")
-async def api_audio_source(body: dict):
-    """The page reports which device it started capturing from.
-
-    Body: {label, deviceId, profile_id|null, floor_dbfs|null}. A null
-    profile_id is resolved from the label by the matcher; an unknown one is a
-    400 rather than a silent "unknown hardware". Stored on the session and
-    echoed back resolved, so the caller sees the same record /healthz will.
-    """
+def _acoustic_available() -> bool:
     try:
-        source = AudioSource.from_report(body if isinstance(body, dict) else {})
-    except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc))
-    sess = get_session()
-    sess.audio_source = source
-    log.info("audio source: %s (profile=%s, floor=%s dBFS)",
-             source.label.encode("ascii", "replace").decode("ascii"),
-             source.profile_id, source.floor_dbfs)
-    return source.to_dict()
+        import torch  # noqa: F401
+    except ImportError:
+        return False
+    return True
 
 
-# --------------------------------------------------------------------------
 def _opt_conf(raw: object) -> float | None:
     """Parse the optional `wearer_conf` hint off a `word` message.
 
     Absent, null, unparseable, or non-finite -> None, which means "unknown" and
-    never suppresses (backend/acoustic/speaker_gate.py). Deliberately does NOT
-    raise: raising here would drop the whole word inside the /ws try/except, so
-    a browser bug in a confidence hint would silently swallow the transcript.
-    Out-of-range values are clamped rather than trusted -- a stray 5.0 must not
-    read as super-confident, and a stray -1.0 must not mute the wearer.
+    never suppresses. Out-of-range values are clamped rather than trusted.
     """
     if raw is None:
         return None
@@ -164,126 +107,273 @@ def _opt_conf(raw: object) -> float | None:
     return min(max(val, 0.0), 1.0)
 
 
-@app.get("/api/config")
-async def api_config():
-    """Who owns the transcript.
+def create_app() -> FastAPI:
+    settings = get_settings()
+    if settings.env == "production":
+        missing = _missing_for_production(settings)
+        if missing:
+            raise RuntimeError("Echo cannot start in production without: " + ", ".join(missing))
+    live_predictor = make_predictor(settings)
+    replay_predictor = RecordedPredictor(max_candidates=settings.max_candidates)
+    registry = Registry(settings, live_predictor, replay_predictor)
+    acoustic_ok = _acoustic_available()
 
-    With server-side ASR the page must NOT also run SpeechRecognition: both
-    would feed the same detector and every word would land on the timeline
-    twice. Served over HTTP rather than as a websocket greeting on purpose --
-    /ws has a documented request/response shape (docs/PROTOCOL.md) and an
-    unsolicited first frame silently breaks every client that reads the next
-    message as the answer to what it just sent.
-    """
-    s = get_settings()
-    return {
-        "asr_provider": s.asr_provider,
-        "asr_mode": s.asr_mode,
-        "asr_model": s.asr_model,
-        "predictor": s.predictor_provider,
-        "stall_pause_ms": s.pause_ms,
-        "stall_min_gap_ms": s.stall_min_gap_ms,
-        # Whether the level-based speaker gate is ON, and through which mic
-        # the page said it is listening. Together they tell the page whether
-        # the gate recommendation for that hardware is actually in effect.
-        "wearer_gate": s.wearer_gate,
-        "audio_source": (get_session().audio_source.to_dict()
-                         if get_session().audio_source else None),
-    }
+    @asynccontextmanager
+    async def lifespan(app: FastAPI):
+        if acoustic_ok:
+            async def prewarm() -> None:
+                try:
+                    from .acoustic.stream import warm_vad
+                    await asyncio.to_thread(warm_vad)
+                except Exception as exc:  # noqa: BLE001 - lazy load still applies
+                    log.warning("Pre-warm failed (%s); models load on first use.",
+                                type(exc).__name__)
+            app.state.prewarm_task = asyncio.create_task(prewarm())
+        yield
 
+    app = FastAPI(title="Echo", version=__version__, lifespan=lifespan)
+    app.state.registry = registry
+    app.state.settings = settings
 
-@app.websocket("/ws")
-async def ws_ui(websocket: WebSocket):
-    await websocket.accept()
-    sess = get_session()
-    sess.attach_ui(websocket)
-    pipeline = sess.pipeline
-    try:
+    def edge_ok(headers) -> bool:
+        return not settings.edge_secret or secret_matches(
+            headers.get("x-edge-secret"), settings.edge_secret)
+
+    @app.middleware("http")
+    async def guard_api(request: Request, call_next):
+        path = request.url.path
+        if path.startswith("/api/") and path != "/api/status" and not edge_ok(request.headers):
+            return JSONResponse({"detail": "forbidden"}, status_code=403)
+        return await call_next(request)
+
+    # --- HTTP -----------------------------------------------------------
+    @app.get("/healthz")
+    def healthz():
+        return {"status": "ok", "version": __version__}
+
+    @app.get("/api/status")
+    def api_status():
+        state = registry.live_state()
+        return {
+            "status": "ok",
+            "version": __version__,
+            "live": state == "ready",
+            "live_state": state,
+            "replay": True,
+            "provider": settings.predictor_provider,
+            "model": _model_name(settings),
+            "acoustic": "browser" + ("+server" if acoustic_ok else ""),
+            "active_sessions": registry.active_count(),
+        }
+
+    @app.post("/api/session")
+    async def api_session(request: Request):
+        try:
+            body = await request.json()
+        except (json.JSONDecodeError, ValueError):
+            body = {}
+        mode = str(body.get("mode", "live")) if isinstance(body, dict) else "live"
+        address = client_address(request.headers,
+                                 request.client.host if request.client else None)
+        status, payload = registry.issue(mode, address)
+        return JSONResponse(payload, status_code=status)
+
+    @app.get("/api/config")
+    def api_config():
+        """Who owns the transcript, and the detector's timing. Served over
+        HTTP rather than as a socket greeting so /ws keeps its request and
+        response shape."""
+        return {
+            "asr_provider": settings.asr_provider,
+            "asr_mode": settings.asr_mode,
+            "asr_model": settings.asr_model,
+            "predictor": settings.predictor_provider,
+            "stall_pause_ms": settings.pause_ms,
+            "stall_min_gap_ms": settings.stall_min_gap_ms,
+            "wearer_gate": settings.wearer_gate,
+            "server_acoustic": acoustic_ok,
+        }
+
+    if settings.hardware_extras:
+        from extras.hardware.routes import router as hardware_router
+        app.include_router(hardware_router)
+
+    # --- sockets --------------------------------------------------------
+    async def admit(websocket: WebSocket) -> dict | None:
+        """Accept, then check edge, origin and token; close with a code the
+        page understands if any fails."""
+        await websocket.accept()
+        if not edge_ok(websocket.headers):
+            await websocket.close(code=CLOSE_FORBIDDEN)
+            return None
+        origin = (websocket.headers.get("origin") or "").rstrip("/")
+        if settings.allowed_origins and origin not in settings.allowed_origins:
+            await websocket.close(code=CLOSE_FORBIDDEN)
+            return None
+        claims = verify_token(websocket.query_params.get("token"), registry.secret)
+        if claims is None:
+            await websocket.close(code=CLOSE_UNAUTHORIZED)
+            return None
+        return claims
+
+    async def watchdog(websocket: WebSocket, live: LiveSession) -> None:
         while True:
-            try:
-                msg = await websocket.receive_json()
-                kind = msg.get("type")
-                if kind == "word":
-                    # Browser timestamps are lifted onto the session clock
-                    # here, before anything downstream compares them with the
-                    # acoustic channel or with an earlier fire (see
-                    # EchoSession.ui_to_session). end_ms pins the clock; the
-                    # start keeps the word's exact duration.
-                    end_ms = sess.ui_to_session(int(msg.get("end_ms", 0)))
-                    start_ms = end_ms - max(0, int(msg.get("end_ms", 0)) - int(msg.get("start_ms", 0)))
-                    await pipeline.handle(Word(
-                        text=msg.get("text", ""),
-                        start_ms=start_ms,
-                        end_ms=end_ms,
-                        is_final=bool(msg.get("is_final", True)),
-                        wearer_conf=_opt_conf(msg.get("wearer_conf")),
-                    ))
-                elif kind == "silence":
-                    await pipeline.handle(SilenceTick(
-                        at_ms=sess.ui_to_session(int(msg.get("at_ms", 0)))))
-                elif kind == "turn_end":
-                    await pipeline.handle(TurnEnd())
-                elif kind == "context":
-                    for line in msg.get("lines", []):
-                        pipeline.conversation.add_turn(str(line))
-                elif kind == "reject":
-                    raw = msg.get("rejected")
-                    rejected = [str(w) for w in raw if str(w).strip()] \
-                        if isinstance(raw, list) else []
-                    if rejected:
-                        # Result (if any) fans out via on_prediction like a
-                        # normal prediction, so every UI client updates.
-                        await pipeline.reject(rejected)
-                elif kind == "ping":
-                    await websocket.send_json({"type": "pong"})
-            except WebSocketDisconnect:
-                raise
-            except Exception as exc:
-                log.warning("ws message error (ignored): %s", exc)
-                # A closed/half-open socket raises a generic error (not
-                # WebSocketDisconnect) from receive/send; without this the
-                # loop retries it forever and starves the event loop.
-                if (websocket.client_state != WebSocketState.CONNECTED
-                        or "not connected" in str(exc).lower()
-                        or "accept" in str(exc).lower()):
+            await asyncio.sleep(0.1)
+            now = time.monotonic()
+            reason = None
+            if now - live.started >= settings.session_max_s:
+                reason = "time"
+            elif now - live.last_input >= settings.session_idle_s:
+                reason = "idle"
+            if reason:
+                try:
+                    await websocket.send_json({"type": "session_end", "reason": reason})
+                    await websocket.close(code=1000)
+                except Exception:  # noqa: BLE001 - already gone
+                    pass
+                return
+
+    @app.websocket("/ws")
+    async def ws_ui(websocket: WebSocket):
+        claims = await admit(websocket)
+        if claims is None:
+            return
+        live = registry.open(claims, on_exhausted=None)
+        if live is None:
+            await websocket.close(code=CLOSE_UNAUTHORIZED)
+            return
+        sess = live.session
+        sess.attach_ui(websocket)
+        bucket = TokenBucket(MSG_RATE, MSG_BURST)
+        guard = asyncio.create_task(watchdog(websocket, live))
+        try:
+            while True:
+                raw = await websocket.receive_text()
+                if not bucket.take():
+                    await websocket.close(code=CLOSE_RATE)
                     break
-    except WebSocketDisconnect:
-        pass
-    finally:
-        sess.detach_ui(websocket)
+                if len(raw) > MAX_MESSAGE_CHARS:
+                    continue
+                try:
+                    msg = json.loads(raw)
+                    if not isinstance(msg, dict):
+                        continue
+                    if await _handle_ui(websocket, live, msg):
+                        live.touch()
+                except WebSocketDisconnect:
+                    raise
+                except Exception as exc:  # noqa: BLE001 - one bad message never kills the socket
+                    log.warning("ws message ignored (%s)", type(exc).__name__)
+                    if websocket.client_state != WebSocketState.CONNECTED:
+                        break
+        except (WebSocketDisconnect, RuntimeError):
+            pass
+        finally:
+            guard.cancel()
+            sess.detach_ui(websocket)
+            if live.audio is not None:
+                try:
+                    await live.audio.close(code=1000)
+                except Exception:  # noqa: BLE001
+                    pass
+            registry.close(live.sid)
 
+    async def _handle_ui(websocket: WebSocket, live: LiveSession, msg: dict) -> bool:
+        """Route one message. True when it was speech input (resets idle)."""
+        sess = live.session
+        pipeline = sess.pipeline
+        kind = msg.get("type")
+        if kind == "word":
+            text = str(msg.get("text", ""))[:MAX_WORD_CHARS]
+            raw_end = int(msg.get("end_ms", 0))
+            raw_start = int(msg.get("start_ms", 0))
+            end_ms = sess.ui_to_session(raw_end)
+            start_ms = end_ms - max(0, raw_end - raw_start)
+            await pipeline.handle(Word(
+                text=text, start_ms=start_ms, end_ms=end_ms,
+                is_final=bool(msg.get("is_final", True)),
+                wearer_conf=_opt_conf(msg.get("wearer_conf")),
+            ))
+            return True
+        if kind == "silence":
+            await pipeline.handle(SilenceTick(at_ms=sess.ui_to_session(int(msg.get("at_ms", 0)))))
+            return False
+        if kind == "turn_end":
+            await pipeline.handle(TurnEnd())
+            return True
+        if kind == "acoustic":
+            ev_kind = str(msg.get("kind", ""))
+            if ev_kind not in ACOUSTIC_KINDS:
+                return False
+            conf = _opt_conf(msg.get("confidence"))
+            await pipeline.handle(AcousticEvent(
+                kind=ev_kind, at_ms=sess.ui_to_session(int(msg.get("at_ms", 0))),
+                confidence=1.0 if conf is None else conf))
+            return True
+        if kind == "context":
+            lines = msg.get("lines", [])
+            if isinstance(lines, list) and len(lines) <= MAX_CONTEXT_LINES:
+                for line in lines:
+                    text = str(line)[:MAX_CONTEXT_CHARS]
+                    if text.strip():
+                        pipeline.conversation.add_turn(text)
+            return True
+        if kind == "reject":
+            raw = msg.get("rejected")
+            rejected = [str(w)[:MAX_WORD_CHARS] for w in raw[:6] if str(w).strip()] \
+                if isinstance(raw, list) else []
+            if rejected:
+                await pipeline.reject(rejected)
+            return True
+        if kind == "ping":
+            await websocket.send_json({"type": "pong"})
+        return False
 
-@app.websocket("/ws/audio")
-async def ws_audio(websocket: WebSocket):
-    await websocket.accept()
-    sess = get_session()
-    channels = sess.new_audio_channels()
-    try:
-        while True:
-            try:
+    @app.websocket("/ws/audio")
+    async def ws_audio(websocket: WebSocket):
+        claims = await admit(websocket)
+        if claims is None:
+            return
+        live = registry.get(str(claims.get("sid", "")))
+        if live is None or live.audio is not None:
+            await websocket.close(code=CLOSE_NOT_PAIRED)
+            return
+        if not acoustic_ok:
+            await websocket.close(code=CLOSE_NO_ACOUSTIC)
+            return
+        live.audio = websocket
+        sess = live.session
+        channels = sess.new_audio_channels()
+        bucket = TokenBucket(AUDIO_RATE, AUDIO_BURST)
+        try:
+            while registry.get(live.sid) is live:
                 pcm = await websocket.receive_bytes()
-                await sess.handle_audio_events(channels, pcm)
-            except WebSocketDisconnect:
-                raise
-            except Exception as exc:
-                log.warning("ws/audio frame error (ignored): %s", exc)
-                # A closed/half-open socket raises a generic error (not
-                # WebSocketDisconnect) from receive/send; without this the
-                # loop retries it forever and starves the event loop.
-                if (websocket.client_state != WebSocketState.CONNECTED
-                        or "not connected" in str(exc).lower()
-                        or "accept" in str(exc).lower()):
+                if not bucket.take():
+                    await websocket.close(code=CLOSE_RATE)
                     break
-    except WebSocketDisconnect:
-        pass
-    finally:
-        channels.close()   # or every reconnect leaks the ASR worker thread
+                if len(pcm) > MAX_AUDIO_FRAME:
+                    continue
+                live.touch()
+                try:
+                    await sess.handle_audio_events(channels, pcm)
+                except Exception as exc:  # noqa: BLE001
+                    log.warning("ws/audio frame ignored (%s)", type(exc).__name__)
+        except (WebSocketDisconnect, RuntimeError):
+            pass
+        finally:
+            channels.close()
+            if live.audio is websocket:
+                live.audio = None
+
+    # --- static ---------------------------------------------------------
+    if CONSOLE_DIR.is_dir():
+        app.mount("/console", StaticFiles(directory=str(CONSOLE_DIR), html=True), name="console")
+    if WEB_DIR.is_dir():
+        app.mount("/", StaticFiles(directory=str(WEB_DIR), html=True), name="web")
+    return app
 
 
-# Serve the static frontend if present (mounted last so /ws and /healthz win).
-if _FRONTEND.is_dir():
-    app.mount("/", StaticFiles(directory=str(_FRONTEND), html=True), name="frontend")
-else:  # pragma: no cover
-    @app.get("/")
-    def root():
-        return HTMLResponse("<h1>Echo backend running</h1><p>No frontend/ dir found.</p>")
+def _model_name(s: Settings) -> str:
+    return {"gemini": s.gemini_model, "claude": s.claude_model,
+            "deepseek": s.deepseek_model, "local": s.local_llm_model}.get(
+        s.predictor_provider, s.predictor_provider)

@@ -22,7 +22,7 @@ a reimplementation of it. The HTTP call is made here only so that per-request
 server telemetry (token counts, prefill/decode split, cache hits) can be
 captured, which `predict()` does not surface.
 
-Run llama-server first (scripts/setup_local_llm.py prints the command), then:
+Run llama-server first (extras/hardware/setup_local_llm.py prints the command), then:
 
     python eval/run_local_ablation.py
     python eval/run_local_ablation.py --limit 10        # smoke test
@@ -145,7 +145,7 @@ async def main() -> int:
                                              % (args.base_url, exc)}, indent=2),
                        encoding="utf-8")
         print("SKIPPED -- no llama-server at %s" % args.base_url)
-        print("  start it with: python scripts/setup_local_llm.py")
+        print("  start it with: python extras/hardware/setup_local_llm.py")
         return 0
 
     items = load_items(args.limit)

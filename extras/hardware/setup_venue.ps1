@@ -39,7 +39,7 @@
 
 .NOTES
     PowerShell 5.1 compatible: no &&/||, no ternary operator, no null-
-    coalescing. See scripts/setup_venue.sh for a simpler bash mirror to use
+    coalescing. See extras/hardware/setup_venue.sh for a simpler bash mirror to use
     on a borrowed non-Windows laptop.
 #>
 param(

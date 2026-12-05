@@ -68,7 +68,7 @@ class LocalPredictor(WordPredictor):
         # beat that. Measured: ~3.9 s median at -ngl 56 with ~1 GB of VRAM
         # headroom. Beware -- at -ngl 60 on a busy desktop the driver spills
         # over PCIe and the SAME model takes ~21 s while reporting itself idle
-        # (see scripts/setup_local_llm.py DEFAULT_NGL).
+        # (see extras/hardware/setup_local_llm.py DEFAULT_NGL).
         self.typical_latency_ms = typical_latency_ms
         # Thinking depth. None (the shipped default) DISABLES thinking, because
         # a thinking model spends the token budget on thoughts this loop cannot
