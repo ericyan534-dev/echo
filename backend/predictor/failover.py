@@ -62,7 +62,7 @@ class FailoverPredictor(WordPredictor):
         except asyncio.CancelledError:
             raise
         except Exception as exc:  # noqa: BLE001 - a provider failure is routine here
-            log.warning("[failover] %s failed (%s: %s)", name, type(exc).__name__, exc)
+            log.warning("[failover] %s failed (%s)", name, type(exc).__name__)
             return []
 
     async def predict(
@@ -107,8 +107,8 @@ class FailoverPredictor(WordPredictor):
                     if result:
                         self.last_served_by = name
                         if name != self.chain[0][0]:
-                            log.warning("[failover] served by %s (%s gave nothing) for fragment: %r",
-                                        name, self.chain[0][0], fragment)
+                            log.warning("[failover] served by %s (%s gave nothing)",
+                                        name, self.chain[0][0])
                         return result
                     # empty or failed: ask the next provider right away
                     if next_idx < len(self.chain):
@@ -119,8 +119,8 @@ class FailoverPredictor(WordPredictor):
                                 self.hedge_after_s, self.chain[next_idx][0])
                     launch()
             if pending:
-                log.warning("[failover] no provider answered within %.1fs for fragment: %r",
-                            self.timeout_s, fragment)
+                log.warning("[failover] no provider answered within %.1fs",
+                            self.timeout_s)
             return []
         finally:
             # Cancel the losers AND wait for the cancellation to land, so no

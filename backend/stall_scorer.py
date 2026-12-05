@@ -112,7 +112,6 @@ class StallScorer:
         lowered = [norm(t) for t in texts]
 
         pause = max(0, now_ms - words[-1].end_ms)
-        frag = "".join(texts)
         hedge = 0.0
         nf = norm(timeline.utterance_text())
         for h in self.hedges:

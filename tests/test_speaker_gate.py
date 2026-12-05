@@ -327,22 +327,24 @@ def test_opt_conf_parser_never_raises_and_clamps():
     assert _opt_conf(-2.0) == 0.0
 
 
+def ws_url(client) -> str:
+    token = client.post("/api/session", json={"mode": "live"}).json()["token"]
+    return f"/ws?token={token}"
+
+
 @pytest.fixture
 def client(monkeypatch):
     from fastapi.testclient import TestClient
 
-    from backend.app import app
-    from backend.session import reset_session
-
+    from backend.app import create_app
+    
     monkeypatch.setenv("PREDICTOR_PROVIDER", "mock")
     monkeypatch.setenv("PREFETCH", "off")
-    reset_session()
-    yield TestClient(app)
-    reset_session()
+    yield TestClient(create_app())
 
 
 def test_ws_word_accepts_wearer_conf(client):
-    with client.websocket_connect("/ws") as ws:
+    with client.websocket_connect(ws_url(client)) as ws:
         t = 0
         for w in ["I", "made", "some", "toast", "in", "the"]:
             ws.send_json({"type": "word", "text": w, "start_ms": t, "end_ms": t + 280,
@@ -357,7 +359,7 @@ def test_ws_word_accepts_wearer_conf(client):
 def test_ws_bad_wearer_conf_is_ignored_and_word_survives(client):
     """A malformed hint must degrade to 'unknown' -- it must neither kill the
     socket nor silently drop the word it rode in on."""
-    with client.websocket_connect("/ws") as ws:
+    with client.websocket_connect(ws_url(client)) as ws:
         t = 0
         for i, w in enumerate(["I", "made", "some", "toast", "in", "the"]):
             bad = ["nope", None, {}, [], float("nan"), "1e999999"][i]

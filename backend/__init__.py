@@ -1,1 +1,3 @@
-"""Echo — real-time aphasia word-finding co-pilot (backend package)."""
+"""Echo: a word-finding aid built for aphasia (backend package)."""
+
+__version__ = "1.0.0"

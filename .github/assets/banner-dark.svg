@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="200" viewBox="0 0 1200 200" role="img" aria-labelledby="t">
+<title id="t">Echo: real-time aphasia word-finding co-pilot</title>
+<style>.nm{opacity:0;animation:in .9s .05s cubic-bezier(.2,.7,.2,1) forwards}.sb{opacity:0;animation:in .9s .25s cubic-bezier(.2,.7,.2,1) forwards}
+.bar{transform-box:fill-box;transform-origin:top;transform:scaleY(0);animation:grow .8s .0s cubic-bezier(.2,.7,.2,1) forwards}
+@keyframes in{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}@keyframes grow{to{transform:scaleY(1)}}
+.r{transform-box:fill-box;transform-origin:center;opacity:0;animation:rp 3.6s ease-out infinite}@keyframes rp{0%{transform:scale(.16);opacity:.9}100%{transform:scale(1);opacity:0}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important}.nm,.sb{opacity:1}.bar{transform:none}}</style>
+<rect width="1200" height="200" rx="20" fill="#17181A"/>
+<rect x=".5" y=".5" width="1199" height="199" rx="19.5" fill="none" stroke="#F1EFE8" stroke-opacity="0.16"/>
+<rect class="bar" x="40" y="44" width="6" height="112" rx="3" fill="#E0A046"/>
+<text class="nm" x="72" y="104" font-family="Georgia, 'Times New Roman', 'Songti SC', serif" font-weight="700" font-size="60" fill="#F1EFE8">Echo</text>
+<text class="sb" x="72" y="148" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="22" fill="#A5A39A">real-time aphasia word-finding co-pilot</text>
+<circle class="r" style="animation-delay:0.0s" cx="1010" cy="100" r="62" fill="none" stroke="#E0A046" stroke-width="3"/><circle class="r" style="animation-delay:1.2s" cx="1010" cy="100" r="62" fill="none" stroke="#E0A046" stroke-width="3"/><circle class="r" style="animation-delay:2.4s" cx="1010" cy="100" r="62" fill="none" stroke="#E0A046" stroke-width="3"/><circle cx="1010" cy="100" r="10" fill="#E0A046"/>
+</svg>

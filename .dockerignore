@@ -1,0 +1,17 @@
+.git
+.venv
+**/__pycache__
+**/node_modules
+web/dist
+web/public/ort
+data
+models
+eval
+docs
+tests
+extras
+scripts
+portfolio
+edge
+.env
+*.log

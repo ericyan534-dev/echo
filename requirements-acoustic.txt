@@ -1,0 +1,6 @@
+# Server-side acoustic detection (/ws/audio), the evaluation harness, and
+# scripts/export_onnx.py, which builds the browser's models.
+torch==2.15.0
+torchaudio==2.11.1
+numpy==2.5.5
+silero-vad==6.3

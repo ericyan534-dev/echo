@@ -136,6 +136,26 @@ class Settings:
     # after a rehearsal where DeepSeek answered 503/timeout for 30+ stalls in
     # a row and every one became an empty card -- see predictor/failover.py.
     predictor_fallbacks: tuple[str, ...] = ()
+    # --- public hosting (backend/app.py, backend/registry.py) ---
+    # "production" turns missing secrets into a start-up error.
+    env: str = "development"
+    edge_secret: str | None = None        # x-edge-secret the edge Worker adds
+    session_secret: str | None = None     # HMAC key for session tokens
+    allowed_origins: tuple[str, ...] = ()  # empty = any origin (development)
+    kill_switch: bool = False             # refuse live (paid) sessions
+    daily_llm_calls: int = 1500           # paid model calls per UTC day, all visitors
+    session_llm_calls: int = 120          # paid model calls per session
+    session_max_s: float = 600.0          # one session lasts at most this long
+    session_idle_s: float = 120.0         # closed after this long with no input
+    max_sessions: int = 25                # concurrent sessions per process
+    sessions_per_ip_hour: int = 20        # new sessions per address per hour
+    hardware_extras: bool = False         # mount extras/hardware's operator routes
+    # --- prefetch trigger (backend/pipeline.py) ---
+    # "pause": one speculative call when the speaker has been quiet for
+    # prefetch_pause_ms mid-sentence. "words": the original cadence, a call on
+    # the first content word and then every prefetch_every words.
+    prefetch_mode: str = "pause"
+    prefetch_pause_ms: int = 700
 
 
 def _stutter_backend() -> str:
@@ -198,7 +218,7 @@ def get_settings() -> Settings:
             "live session -- set STUTTER_ALLOW_CPU=on.")
     return Settings(
         predictor_provider=os.getenv("PREDICTOR_PROVIDER", "gemini").lower(),
-        gemini_model=os.getenv("GEMINI_MODEL", "gemini-3.5-flash"),
+        gemini_model=os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite"),
         gemini_api_key=os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY"),
         claude_model=os.getenv("CLAUDE_MODEL", "claude-haiku-4-5"),
         claude_api_key=os.getenv("ANTHROPIC_API_KEY"),
@@ -267,4 +287,27 @@ def get_settings() -> Settings:
         predictor_fallbacks=tuple(
             p.strip().lower() for p in os.getenv("PREDICTOR_FALLBACKS", "").split(",")
             if p.strip()),
+        env=os.getenv("ECHO_ENV", "development").strip().lower(),
+        edge_secret=os.getenv("EDGE_SECRET") or None,
+        session_secret=os.getenv("SESSION_SECRET") or None,
+        allowed_origins=tuple(
+            o.strip().rstrip("/") for o in os.getenv("ALLOWED_ORIGINS", "").split(",")
+            if o.strip()),
+        kill_switch=_flag("ECHO_KILL_SWITCH") or _flag("KILL_SWITCH"),
+        daily_llm_calls=int(os.getenv("DAILY_LLM_CALLS", "1500")),
+        session_llm_calls=int(os.getenv("SESSION_LLM_CALLS", "120")),
+        session_max_s=float(os.getenv("SESSION_MAX_S", "600")),
+        session_idle_s=float(os.getenv("SESSION_IDLE_S", "120")),
+        max_sessions=int(os.getenv("MAX_SESSIONS", "25")),
+        sessions_per_ip_hour=int(os.getenv("SESSIONS_PER_IP_HOUR", "20")),
+        hardware_extras=_flag("ECHO_HARDWARE"),
+        prefetch_mode=_prefetch_mode(),
+        prefetch_pause_ms=int(os.getenv("PREFETCH_PAUSE_MS", "700")),
     )
+
+
+def _prefetch_mode() -> str:
+    v = os.getenv("PREFETCH_MODE", "pause").strip().lower()
+    if v not in ("pause", "words"):
+        raise ValueError("PREFETCH_MODE must be 'pause' or 'words', got %r" % v)
+    return v

@@ -1,0 +1,25 @@
+{
+  "settings": {
+    "conf_thresh": 0.75,
+    "min_voiced_ms": 400,
+    "refractory_ms": 1200
+  },
+  "clips": {
+    "breakfast": [],
+    "holiday": [
+      {
+        "kind": "filler",
+        "at_ms": 3500,
+        "confidence": 0.895
+      }
+    ],
+    "plumber": [],
+    "daughter": [
+      {
+        "kind": "filler",
+        "at_ms": 3000,
+        "confidence": 0.91
+      }
+    ]
+  }
+}

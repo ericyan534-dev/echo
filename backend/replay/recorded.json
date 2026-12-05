@@ -1,0 +1,94 @@
+{
+  "provider": "gemini",
+  "model": "gemini-3.5-flash-lite",
+  "answers": {
+    "i made some toast in the": [
+      {
+        "word": "toaster",
+        "confidence": 1.0
+      },
+      {
+        "word": "oven",
+        "confidence": 0.8
+      },
+      {
+        "word": "pan",
+        "confidence": 0.5
+      }
+    ],
+    "i made some toast in the || not toaster": [
+      {
+        "word": "broiler",
+        "confidence": 0.8
+      },
+      {
+        "word": "oven",
+        "confidence": 0.75
+      },
+      {
+        "word": "pan",
+        "confidence": 0.6
+      }
+    ],
+    "we are flying into the biggest city it's": [
+      {
+        "word": "Tokyo",
+        "confidence": 1.0
+      }
+    ],
+    "we are flying into the biggest city it's || not tokyo": [
+      {
+        "word": "Osaka",
+        "confidence": 0.8
+      },
+      {
+        "word": "Kyoto",
+        "confidence": 0.6
+      }
+    ],
+    "i need to call the man who fixes pipes what's it called": [
+      {
+        "word": "plumber",
+        "confidence": 1.0
+      },
+      {
+        "word": "handyman",
+        "confidence": 0.8
+      }
+    ],
+    "i need to call the man who fixes pipes what's it called || not plumber": [
+      {
+        "word": "handyman",
+        "confidence": 0.8
+      },
+      {
+        "word": "contractor",
+        "confidence": 0.6
+      },
+      {
+        "word": "repairman",
+        "confidence": 0.5
+      }
+    ],
+    "i am going to visit priya in": [
+      {
+        "word": "Boston",
+        "confidence": 1.0
+      }
+    ],
+    "i am going to visit priya in || not boston": [
+      {
+        "word": "Massachusetts",
+        "confidence": 0.8
+      },
+      {
+        "word": "Cambridge",
+        "confidence": 0.6
+      },
+      {
+        "word": "New England",
+        "confidence": 0.4
+      }
+    ]
+  }
+}

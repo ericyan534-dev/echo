@@ -1,0 +1,35 @@
+// Echo's edge: the built app as static assets, plus a guarded proxy to the
+// Fly backend for the session API and the page's WebSocket.
+// Build the app first (cd ../web && npm run build), then `npx wrangler deploy`.
+{
+  "name": "echo-liqianyan",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-10-01",
+  "workers_dev": false,
+  "preview_urls": false,
+  "routes": [{ "pattern": "echo.liqianyan.com", "custom_domain": true }],
+  "assets": {
+    "directory": "../web/dist",
+    "binding": "ASSETS",
+    // /listen and any other app path load the app.
+    "not_found_handling": "single-page-application",
+    // Only these paths run the Worker. Everything else is served as a free, unmetered static asset.
+    "run_worker_first": ["/api/*", "/ws"]
+  },
+  "vars": {
+    "BACKEND_ORIGIN": "https://lqy-echo.fly.dev",
+    // Method and path allow-list. A trailing * matches a prefix. Anything else is refused.
+    "ALLOW": "GET /api/status, GET /api/config, POST /api/session, GET /ws",
+    "DAILY_BUDGET": "4000", // requests per UTC day, status checks excluded; a session costs two
+    "MAX_BODY_BYTES": "4096",
+    "KILL_SWITCH": "0" // "1" answers every guarded request with 503
+  },
+  "ratelimits": [
+    // namespace_id is unique in the Cloudflare account (see the platform README).
+    { "name": "LIMITER", "namespace_id": "1002", "simple": { "limit": 30, "period": 60 } }
+  ],
+  "durable_objects": { "bindings": [{ "name": "BUDGET", "class_name": "Budget" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Budget"] }],
+  // Invocation logs would record request URLs. Only the guard's own counters are logged.
+  "observability": { "enabled": true, "logs": { "invocation_logs": false } }
+}

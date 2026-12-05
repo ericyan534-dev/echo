@@ -1,31 +1,32 @@
-"""EchoSession — the shared live session joining both socket types.
+"""EchoSession -- one visitor's conversation, joining both socket types.
 
-  /ws        UI clients (transcript events in, predictions + viz out)
-  /ws/audio  raw PCM16 in (browser AudioWorklet capturing the DJI Mic 2S
-             lav or the laptop mic)
+  /ws        the visitor's page (transcript events in, predictions out)
+  /ws/audio  optional raw PCM16 in, for server-side acoustic detection
 
-One session per server process (hackathon-appropriate). Everything flows
-through one EchoPipeline so transcript triggers, acoustic triggers, prefetch,
-and delivery stay coherent.
+One session per /ws connection, created when the socket opens and destroyed
+when it closes (backend/registry.py). Nothing here is shared between
+visitors except the stateless predictor client. Everything one visitor says
+flows through their own EchoPipeline so transcript triggers, acoustic
+triggers, prefetch and delivery stay coherent.
 """
 from __future__ import annotations
 
 import asyncio
 import logging
 import time
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
-from .acoustic.stream import AcousticStream
-from .audio_sources import AudioSource
 from .config import Settings, get_settings
 from .context import ContextBuilder
 from .pipeline import EchoPipeline
 from .predictor import WordPredictor, get_predictor
-from .predictor.mock import MockPredictor
 from .schemas import Prediction, SilenceTick, Word
 from .stall_detector import StallDetector
 from .summarizer import ExtractiveSummarizer
 from .timeline import Timeline
+
+if TYPE_CHECKING:  # torch is optional: the hosted server runs detection in the browser
+    from .acoustic.stream import AcousticStream
 
 log = logging.getLogger("echo.session")
 
@@ -38,7 +39,7 @@ class AudioChannels:
     is how the browser-transcript era ended up with two incomparable clocks.
     """
 
-    def __init__(self, acoustic: AcousticStream, asr=None,
+    def __init__(self, acoustic: "AcousticStream", asr=None,
                  clock_offset_ms: int = 0, on_close=None) -> None:
         self.acoustic = acoustic
         self.asr = asr
@@ -61,28 +62,32 @@ class AudioChannels:
 
 
 def make_predictor(settings: Settings) -> WordPredictor:
+    """The configured provider, or a start-up error naming what is missing.
+
+    A misconfigured host used to fall back to the eight-entry mock table and
+    look healthy. The mock is now reachable only by asking for it
+    (PREDICTOR_PROVIDER=mock), which the tests do.
+    """
     try:
         return get_predictor(settings)
-    except Exception as exc:  # missing key / SDK -> safe demo fallback
-        log.warning("Predictor '%s' unavailable (%s); falling back to MockPredictor.",
-                    settings.predictor_provider, exc)
-        return MockPredictor(max_candidates=settings.max_candidates)
+    except Exception as exc:
+        raise RuntimeError(
+            "Predictor %r could not start: %s Set its key, or set "
+            "PREDICTOR_PROVIDER=mock for offline development." % (
+                settings.predictor_provider, exc)) from exc
 
 
 class EchoSession:
-    def __init__(self, settings: Settings | None = None) -> None:
+    def __init__(self, settings: Settings | None = None,
+                 predictor: WordPredictor | None = None) -> None:
         self.settings = settings or get_settings()
-        self.predictor = make_predictor(self.settings)
+        self.predictor = predictor if predictor is not None else make_predictor(self.settings)
         self._ui_clients: set[Any] = set()
         self._last_interim = ""                # dedupe interim broadcasts
-        # Which microphone the page is capturing through, as reported by
-        # POST /api/audio/source (backend/audio_sources.py). Informational:
-        # it is surfaced in /healthz and /api/config and changes no threshold.
-        self.audio_source: AudioSource | None = None
+        self._budget_told = False
         # One clock for every /ws/audio connection this session ever accepts.
-        # EchoSession is a process-wide singleton owning ONE Timeline, while
-        # new_audio_channels() is per-connection: every browser AudioWorklet
-        # connection (a reload, a second tab) starts its own sample counter at
+        # A session owns ONE Timeline, while new_audio_channels() is
+        # per-connection: every audio socket starts its own sample counter at
         # 0 when it connects. Stamping each against this epoch is what keeps
         # their events comparable on the shared timeline.
         # THE session clock: ms since this instant. Fixed at creation rather
@@ -123,6 +128,8 @@ class EchoSession:
             on_prediction=self._on_prediction,
             prefetch=self.settings.prefetch,
             prefetch_every=self.settings.prefetch_every,
+            prefetch_mode=self.settings.prefetch_mode,
+            prefetch_pause_ms=self.settings.prefetch_pause_ms,
             entity_memory=self.settings.entity_memory,
             context_builder=ContextBuilder(
                 ExtractiveSummarizer(),
@@ -231,7 +238,9 @@ class EchoSession:
         self._ui_last_ms = max(self._ui_last_ms, ui_ms)
         return ui_ms + self._ui_offset_ms
 
-    def new_audio_stream(self, clock_offset_ms: int = 0) -> AcousticStream:
+    def new_audio_stream(self, clock_offset_ms: int = 0) -> "AcousticStream":
+        from .acoustic.stream import AcousticStream
+
         # wearer_gate is passed explicitly here and defaults OFF in the
         # AcousticStream constructor. That split is deliberate: the eval
         # harnesses construct AcousticStream directly and publish their numbers
@@ -333,28 +342,20 @@ class EchoSession:
 
     # --- output fan-out ------------------------------------------------------
     async def _on_prediction(self, p: Prediction) -> None:
+        if not p.candidates and getattr(self.predictor, "exhausted", False):
+            # The budget, not the model, produced this empty answer: say so
+            # once, in place of a blank card.
+            if not self._budget_told:
+                self._budget_told = True
+                await self.broadcast_ui({"type": "budget_exhausted"})
+            return
         payload = {
             "type": "prediction",
             "fragment": p.fragment,
             "trigger": p.trigger,
             "served": p.served,
             "latency_ms": round(p.latency_ms, 1),
+            "final": p.final,
             "candidates": [{"word": c.word, "confidence": c.confidence} for c in p.candidates],
         }
         await self.broadcast_ui(payload)
-
-
-_session: EchoSession | None = None
-
-
-def get_session() -> EchoSession:
-    global _session
-    if _session is None:
-        _session = EchoSession()
-    return _session
-
-
-def reset_session() -> None:
-    """Test hook."""
-    global _session
-    _session = None

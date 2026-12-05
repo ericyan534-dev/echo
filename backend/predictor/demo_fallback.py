@@ -3,7 +3,7 @@
 Wraps a live inner predictor (Gemini by default) with a strict, disclosed
 fallback: if the inner predictor times out or raises (venue Wi-Fi drops, API
 hiccup, etc.), serve a candidate from a committed local lookup keyed on the
-four rehearsed demo-script fragments (see docs/DEMO_SCRIPT.md's "3-tier
+four rehearsed demo-script fragments (see docs/hackmit-2026/DEMO_SCRIPT.md's "3-tier
 fallback drill"). This composes UNDER backend/pipeline.py's own 4 s timeout +
 stale-cache degradation -- it is a faster, disclosed safety net in front of
 that, not a replacement for it.
@@ -14,7 +14,7 @@ empty inner result (an ad-libbed judge question that legitimately returns []
 must surface as [], not a canned answer). Every fallback serve logs one ASCII
 line to the server console so the behaviour is presenter-visible and can
 never be silently passed off as unqualified "live" -- see the disclosure rule
-in docs/DEMO_SCRIPT.md.
+in docs/hackmit-2026/DEMO_SCRIPT.md.
 """
 from __future__ import annotations
 
@@ -99,10 +99,7 @@ class DemoFallbackPredictor(WordPredictor):
             # inner-predictor failure (network error, SDK exception, bad
             # response, etc.) -- both are "the network path failed" for
             # disclosure purposes.
-            log.warning(
-                "[demo-fallback] network path failed; served local backup for fragment: %r",
-                fragment,
-            )
+            log.warning("[demo-fallback] network path failed; served local backup")
             return await self._local.predict(
                 context, fragment, excluded=excluded, entities=entities
             )

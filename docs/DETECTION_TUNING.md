@@ -319,4 +319,4 @@ It wins on the obvious clips that matter *and* nags less, at the same latency,
 and its serving contract is key-compatible with the SSL model (a loader swap).
 The larger win - **fine-tuning the WavLM-Large backbone jointly with the temporal
 head** - is deferred to the GX10 (Block stays the hardest type, and a frozen
-backbone caps how far a head alone can lift it). See `docs/DEPLOYMENT.md`.
+backbone caps how far a head alone can lift it). See `extras/hardware/DEPLOYMENT-OFFLINE.md`.

@@ -1,0 +1,47 @@
+# Echo's backend on Fly.io. The edge Worker at echo.liqianyan.com serves the
+# app and proxies /api and /ws here with x-edge-secret.
+# Secrets (fly secrets set): GEMINI_API_KEY, EDGE_SECRET, SESSION_SECRET.
+
+app = "lqy-echo"
+primary_region = "nrt"
+
+[build]
+  dockerfile = "Dockerfile"
+
+[env]
+  ECHO_ENV = "production"
+  PREDICTOR_PROVIDER = "gemini"
+  GEMINI_MODEL = "gemini-3.5-flash-lite"
+  ALLOWED_ORIGINS = "https://echo.liqianyan.com"
+  CONTEXT_BUDGET_TOKENS = "400"
+  DAILY_LLM_CALLS = "1500"
+  SESSION_LLM_CALLS = "120"
+  SESSION_MAX_S = "600"
+  SESSION_IDLE_S = "120"
+  MAX_SESSIONS = "25"
+  SESSIONS_PER_IP_HOUR = "20"
+  PREFETCH_MODE = "pause"
+  PREFETCH_PAUSE_MS = "700"
+
+[http_service]
+  internal_port = 8080
+  force_https = true
+  auto_stop_machines = "stop"
+  auto_start_machines = true
+  min_machines_running = 0
+
+  [http_service.concurrency]
+    type = "connections"
+    soft_limit = 40
+    hard_limit = 60
+
+  [[http_service.checks]]
+    grace_period = "10s"
+    interval = "30s"
+    method = "GET"
+    path = "/healthz"
+    timeout = "3s"
+
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "256mb"

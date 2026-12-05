@@ -3,13 +3,18 @@
 v2 adds two input/serving paths:
   * AcousticEvent items (from the raw-audio channel) flow into the detector's
     observe_acoustic — fillers/prolongations the transcript never shows.
-  * Speculative prefetch: while the speaker is fluent, the pipeline shadow-
-    predicts — immediately on the first content word whenever the cache is
-    cold (turn start, or right after a stall consumed it), then every
-    `prefetch_every` new content words to keep it fresh; when a stall fires, a
-    cached prediction is served instantly (served="prefetch") instead of
-    waiting ~1.5s for the LLM round-trip. The cache is only used if the spoken
-    fragment hasn't drifted more than `_PREFETCH_DRIFT` words past it.
+  * Speculative prefetch. In the default "pause" mode the pipeline makes one
+    speculative call when the speaker has been quiet for `prefetch_pause_ms`
+    in the middle of a sentence, which is the onset of every pause stall and
+    of most filler stalls. When the stall then fires, the answer is already
+    cached or in flight, and an in-flight call is joined rather than repeated.
+    The original "words" mode shadow-predicts on the first content word and
+    then every `prefetch_every` content words; it made 33 to 54 calls a
+    minute of fluent speech, which is why it is no longer the default. Either
+    way the cache is only used if the spoken fragment hasn't drifted more
+    than `_PREFETCH_DRIFT` words past it.
+  * Streamed first word: when the predictor can stream, the first candidate
+    is delivered as soon as it is parsed (final=False), then the full list.
 
 Pure orchestration, independent of FastAPI/websockets, fully unit-testable.
 """
@@ -57,6 +62,8 @@ class EchoPipeline:
         predict_timeout: float = _PREDICT_TIMEOUT_S,
         entity_memory: bool = False,
         context_builder: "ContextBuilder | None" = None,
+        prefetch_mode: str = "words",
+        prefetch_pause_ms: int = 500,
     ) -> None:
         self.detector = detector
         self.predictor = predictor
@@ -82,6 +89,12 @@ class EchoPipeline:
 
         self.prefetch_enabled = prefetch
         self.prefetch_every = max(1, prefetch_every)
+        self.prefetch_mode = prefetch_mode
+        self.prefetch_pause_ms = prefetch_pause_ms
+        self._shadow_task: asyncio.Task | None = None
+        self._shadow_fragment = ""
+        self._shadow_count = 0
+        self.shadow_calls = 0                  # speculative calls made (for benches)
         self._cache = _PrefetchCache()
         self._shadow_seq = 0          # stale-completion guard (bumped on invalidate)
         self._shadow_inflight = False
@@ -104,9 +117,11 @@ class EchoPipeline:
         event: StallEvent | None = None
         if isinstance(item, Word):
             event = self.detector.observe_word(item)
-            if event is None:
+            if event is None and self.prefetch_mode == "words":
                 self._maybe_shadow_predict()
         elif isinstance(item, SilenceTick):
+            if self.prefetch_mode == "pause":
+                self._maybe_shadow_on_pause(item.at_ms)
             # speech_end_ms carries WHEN THE SPEAKER STOPPED, which is not the
             # end of the last committed word: the streaming ASR holds the
             # utterance tail behind LocalAgreement. Passing it through is what
@@ -174,6 +189,57 @@ class EchoPipeline:
         self._cache.clear()
         self._last_shadow_count = self.detector._content_count
 
+    def _maybe_shadow_on_pause(self, now_ms: int) -> None:
+        """Pause onset: one speculative call per content position, once the
+        speaker has been quiet for prefetch_pause_ms mid-sentence."""
+        if not self.prefetch_enabled or self._shadow_inflight:
+            return
+        words = self.detector.timeline.current_utterance()
+        if not words or now_ms - words[-1].end_ms < self.prefetch_pause_ms:
+            return
+        count = self.detector._content_count
+        if count < 1 or count == self._last_shadow_count:
+            return
+        if self._cache.candidates is not None and self._cache_usable(self.detector.fragment):
+            return
+        self._launch_shadow(count)
+
+    def _launch_shadow(self, count: int) -> None:
+        fragment = self.detector.fragment
+        if not fragment:
+            return
+        self._last_shadow_count = count
+        self._shadow_seq += 1
+        try:
+            asyncio.get_running_loop()
+        except RuntimeError:
+            return  # no loop (sync tests without prefetch assertions) — skip
+        self._shadow_inflight = True
+        self.shadow_calls += 1
+        # Hold a strong reference until it finishes; the loop keeps only a
+        # weak one, so a bare create_task can be collected mid-flight.
+        task = asyncio.create_task(
+            self._shadow_predict(self._shadow_seq, fragment, count))
+        self._shadow_task = task
+        self._shadow_fragment = fragment
+        self._shadow_count = count
+        self._shadow_tasks.add(task)
+        task.add_done_callback(self._shadow_tasks.discard)
+
+    async def _join_inflight_shadow(self, fragment: str) -> bool:
+        """If a speculative call for this fragment is already running, wait for
+        it instead of paying for a second one. True when it filled the cache."""
+        task = self._shadow_task
+        if (task is None or task.done() or not self._shadow_inflight
+                or not fragment.startswith(self._shadow_fragment)
+                or self.detector._content_count - self._shadow_count > _PREFETCH_DRIFT):
+            return False
+        try:
+            await asyncio.wait_for(asyncio.shield(task), timeout=self._predict_timeout)
+        except Exception:
+            return False
+        return self._cache_usable(fragment)
+
     def _maybe_shadow_predict(self) -> None:
         if not self.prefetch_enabled or self._shadow_inflight:
             return
@@ -199,24 +265,7 @@ class EchoPipeline:
         if (self._cache.candidates is not None
                 and count - self._last_shadow_count < self.prefetch_every):
             return
-        fragment = self.detector.fragment
-        if not fragment:
-            return
-        self._last_shadow_count = count
-        self._shadow_seq += 1
-        try:
-            asyncio.get_running_loop()
-        except RuntimeError:
-            return  # no loop (sync tests without prefetch assertions) — skip
-        self._shadow_inflight = True
-        # Hold a strong reference until it finishes. The event loop keeps only
-        # a WEAK one, so a bare create_task can be collected mid-flight -- the
-        # prefetch would silently never land and the stall would fall back to a
-        # live call. app.py does the same thing for the prewarm task.
-        task = asyncio.create_task(
-            self._shadow_predict(self._shadow_seq, fragment, count))
-        self._shadow_tasks.add(task)
-        task.add_done_callback(self._shadow_tasks.discard)
+        self._launch_shadow(count)
 
     async def _shadow_predict(self, seq: int, fragment: str, count: int) -> None:
         try:
@@ -235,8 +284,10 @@ class EchoPipeline:
                 self._shadow_inflight = False
                 # Chase: if the speaker advanced past this shadow while it was
                 # in flight (fast talker / word burst), immediately refresh so
-                # the cache is current when the stall eventually comes.
-                self._maybe_shadow_predict()
+                # the cache is current when the stall eventually comes. Only
+                # the words cadence chases; pause mode waits for the next pause.
+                if self.prefetch_mode == "words":
+                    self._maybe_shadow_predict()
 
     def _entities_kwargs(self) -> dict:
         """kwargs dict for the `entities=` predictor.predict argument: empty
@@ -279,6 +330,9 @@ class EchoPipeline:
         self._last_stall_trigger = event.trigger
         self._rejected_this_stall = []
         t0 = time.perf_counter()
+        if (self.prefetch_enabled and not self._cache_usable(event.fragment)
+                and await self._join_inflight_shadow(event.fragment)):
+            pass  # the in-flight speculative call has just filled the cache
         if self.prefetch_enabled and self._cache_usable(event.fragment):
             pred = Prediction(
                 candidates=list(self._cache.candidates or []),
@@ -290,11 +344,7 @@ class EchoPipeline:
         else:
             try:
                 candidates = await asyncio.wait_for(
-                    self.predictor.predict(
-                        self.conversation.recent(self.context_turns), event.fragment,
-                        **self._entities_kwargs(),
-                        **self._served_kwargs(event),
-                    ),
+                    self._live_predict(event, t0),
                     timeout=self._predict_timeout,
                 )
                 served = "live"
@@ -321,6 +371,28 @@ class EchoPipeline:
         if self.on_prediction is not None:
             await self.on_prediction(pred)
         return pred
+
+    async def _live_predict(self, event: StallEvent, t0: float) -> list[Candidate]:
+        """One live call. A streaming predictor's first word goes out the
+        moment it is parsed, as a non-final prediction, so the card can show
+        it while the alternates are still arriving."""
+        args = (self.conversation.recent(self.context_turns), event.fragment)
+        kwargs = {**self._entities_kwargs(), **self._served_kwargs(event)}
+        stream = getattr(self.predictor, "predict_stream", None)
+        if stream is None:
+            return await self.predictor.predict(*args, **kwargs)
+        candidates: list[Candidate] = []
+        sent_first = False
+        async for partial in stream(*args, **kwargs):
+            candidates = list(partial)
+            if candidates and not sent_first and self.on_prediction is not None:
+                sent_first = True
+                await self.on_prediction(Prediction(
+                    candidates=candidates[:1], fragment=event.fragment,
+                    trigger=event.trigger,
+                    latency_ms=(time.perf_counter() - t0) * 1000.0,
+                    served="live", final=False))
+        return candidates
 
     # --- reject path --------------------------------------------------------
     async def reject(self, rejected: list[str]) -> Prediction | None:

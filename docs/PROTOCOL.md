@@ -1,80 +1,77 @@
-# Echo — WebSocket Protocol Reference
+# Echo: protocol reference
 
-Complete, code-verified reference for Echo's two WebSocket endpoints and the
-REST endpoints a client needs. Every message is read from the source that
-implements it (`backend/app.py`, `session.py`, `schemas.py`,
-`frontend/app.js`). For the *why* (dual-channel thesis,
-prefetch, triggers) see [`ARCHITECTURE.md`](ARCHITECTURE.md); this covers the
-*wire format*.
+The wire format between a page and the Echo server (`backend/app.py`,
+`backend/registry.py`, `backend/session.py`, `backend/schemas.py`; the app's
+side is `web/src/engine/protocol.ts` and `driver.ts`). For the reasons behind
+the triggers and prefetch see [`ARCHITECTURE.md`](ARCHITECTURE.md).
 
-| Endpoint | Transport | Direction | Purpose |
-|---|---|---|---|
-| `GET /healthz` | REST JSON | server→client | one-shot status snapshot |
-| `/ws` | WS, JSON text | bidirectional | transcript events in, predictions + viz out |
-| `/ws/audio` | WS, binary | client→server only | raw mic PCM in, no reply frames |
+| Endpoint | Transport | Purpose |
+|---|---|---|
+| `GET /healthz` | JSON | liveness for the host: `{"status":"ok","version":...}` |
+| `GET /api/status` | JSON | public: whether live listening is available now |
+| `POST /api/session` | JSON | a signed token for one session, or a plain state |
+| `GET /api/config` | JSON | detector timing and who owns the transcript |
+| `/ws?token=` | WS, JSON text | the session: transcript and acoustic events in, predictions out |
+| `/ws/audio?token=` | WS, binary | optional raw PCM16 for server-side detection (acoustic extra only) |
 
-Both are joined by one shared `EchoSession` per server process
-(`session.py:37`) — a prediction born on `/ws/audio` or `/ws` fans out to every
-`/ws` UI client. One session per process (hackathon-scale; see `ROADMAP.md`).
+## Sessions
 
-**Error-handling convention** (`/ws` and `/ws/audio`): every message after the
-handshake is processed inside a `try/except Exception` that logs and continues
-(`app.py:120-123`, `141-143`) — malformed JSON, a missing field, or a bad
-coercion is logged (`"ws message error (ignored): %s"`) and **never kills the
-socket**. Only `WebSocketDisconnect` ends the connection.
-
-## `GET /healthz` — status snapshot
-
-`app.py:62-78`; every client (`app.js:63`) and the runbook poll it first.
+Every visitor gets their own session. `POST /api/session` with
+`{"mode":"live"}` (the configured model) or `{"mode":"replay"}` (answers
+recorded from the model for the four demonstration clips; costs nothing)
+returns either
 
 ```json
-{ "status":"ok", "provider":"gemini", "model":"gemini-3.5-flash",
-  "active_predictor":"GeminiPredictor", "acoustic":"fillernet+prolongation",
-  "prefetch":true,
-  "audio_source":{"label":"Microphone (Wireless Mic Rx)","deviceId":"3f9c...",
-    "profile_id":"dji-mic-2s","kind":"lav-wireless",
-    "display_name":"DJI Mic 2S (wireless lav)","wearer_gate_recommended":true,
-    "floor_dbfs":-61.0,"set_at":1757250000.0} }
+{"state":"ready","token":"<payload>.<hmac>","mode":"live","session_max_s":600,"idle_s":120}
 ```
 
-| Field | Meaning |
+or `{"state": "paused" | "budget_exhausted" | "busy"}` (HTTP 200) or
+`{"state":"rate_limited"}` (HTTP 429). The token is HMAC-SHA256 signed with
+`SESSION_SECRET`, names one session id and expires 120 s after issue. It opens
+`/ws` once; the session is created when `/ws` opens and destroyed, with
+everything said in it, when `/ws` closes. `/ws/audio` with the same token pairs
+with that open session and no other.
+
+When `EDGE_SECRET` is set, every `/api/*` path except `/api/status`, and both
+sockets, require the header `x-edge-secret` (the edge Worker adds it). When
+`ALLOWED_ORIGINS` is set, a socket's `Origin` must be in it.
+
+Close codes: `4401` missing, bad, expired or spent token; `4403` edge secret or
+origin refused; `4404` `/ws/audio` with no open session to pair with; `4429`
+too many messages; `4501` this server has no server-side acoustic detection.
+
+Limits held in the server whatever the edge does: one message is at most
+16,384 characters; a word at most 48; `context` at most 12 lines of 200; 40
+messages a second with bursts to 120; audio frames at most 16,000 bytes, 30 a
+second. A session ends after `SESSION_MAX_S` or `SESSION_IDLE_S` without speech
+input, with `{"type":"session_end","reason":"time"|"idle"}` before the close.
+
+## `/ws` messages, page to server
+
+| `type` | Fields | Effect |
+|---|---|---|
+| `word` | `text`, `start_ms`, `end_ms` (page clock) | one settled word of the transcript |
+| `silence` | `at_ms` | a tick every 250 ms while a sentence is open; the pause trigger and the pause-onset prefetch read it |
+| `turn_end` | | the sentence is over (2.5 s of quiet, 4 s after a suggestion) |
+| `acoustic` | `kind` (`filler` or `prolongation`), `at_ms`, `confidence` | an event from the on-device detector |
+| `context` | `lines` | earlier conversation, as turns |
+| `reject` | `rejected` (every word rejected for this stall) | asks again, excluding them |
+| `ping` | | answered with `pong` |
+
+## `/ws` messages, server to page
+
+| `type` | Fields |
 |---|---|
-| `provider` | `PREDICTOR_PROVIDER` as configured (`gemini`/`claude`/`mock`/`deepseek`/`local`) |
-| `model` | configured model id, or `"(mock)"` |
-| `active_predictor` | the class actually constructed — `"MockPredictor"` if the real provider failed to init (missing/invalid key), even if `provider` says otherwise |
-| `acoustic` | `"fillernet+prolongation"` if `ACOUSTIC_MODEL` exists on disk, else `"prolongation-only"` |
-| `prefetch` | whether speculative prefetch is enabled (`PREFETCH`) |
-| `audio_source` | the mic the page last reported via `POST /api/audio/source`, or `null`. `profile_id`/`kind`/`display_name`/`wearer_gate_recommended` are `null` for unknown hardware. Informational only — no threshold reads it |
+| `prediction` | `fragment`, `trigger`, `served` (`live`, `prefetch`, `prefetch-stale`, `reject`), `latency_ms`, `final`, `candidates` (`word`, `confidence`, at most three) |
+| `budget_exhausted` | today's model budget (or this session's) is spent; sent once in place of an empty card |
+| `session_end` | `reason`: `time` or `idle` |
+| `pong` | |
 
-## `GET /api/audio/sources` · `POST /api/audio/source` — which microphone
+A streaming predictor sends the first word early as a prediction with
+`final: false`, then the full list for the same fragment with `final: true`.
 
-`backend/audio_sources.py` is a registry of known capture hardware. The bytes on
-`/ws/audio` are identical whichever mic produced them; what differs is what the
-mic points at, which decides which browser processing to request and whether the
-level-based speaker gate means anything.
-
-`GET` returns the table:
-
-```json
-{"profiles":[
-   {"id":"dji-mic-2s","display_name":"DJI Mic 2S (wireless lav)",
-    "kind":"lav-wireless","match":["wireless\\s*mic\\s*rx","\\bdji\\b"],
-    "constraints":{"echoCancellation":false,"noiseSuppression":false,"autoGainControl":false},
-    "channel_count":1,"wearer_gate":true,"notes":"..."},
-   {"id":"laptop-array","kind":"onboard-array","...":"..."}],
- "kinds":["lav-wireless","onboard-array"]}
-```
-
-`match` is case-insensitive regexes run over `MediaDeviceInfo.label`; the first
-profile (table order) with a hit wins, so the specific lav sits above the generic
-patterns. `constraints` are the `getUserMedia` constraints to request.
-
-`POST` is sent by the page when it starts/restarts capture. Body: `{"label":str,
-"deviceId":str|null, "profile_id":str|null, "floor_dbfs":number|null}`. A `null`
-`profile_id` is resolved from the label server-side; an unknown `profile_id` or an
-empty `label` is a `400` and does not replace the stored source. The reply is the
-resolved record, byte-for-byte what `/healthz` shows. `floor_dbfs` is the
-room-tone RMS the page measured, or `null` (non-finite stored as `null`).
+The sections below describe the engineering console's audio path and its
+fields in detail; they predate per-visitor sessions where they say otherwise.
 
 ## `GET /api/config` — who owns the transcript
 

@@ -82,7 +82,8 @@ def _record_streams(monkeypatch):
         def __init__(self, **kw):
             calls.append(kw)
 
-    monkeypatch.setattr(session_mod, "AcousticStream", Recorder)
+    import backend.acoustic.stream as stream_mod
+    monkeypatch.setattr(stream_mod, "AcousticStream", Recorder)
     return session_mod, calls
 
 
