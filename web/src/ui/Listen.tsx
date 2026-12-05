@@ -16,8 +16,8 @@ type Phase = "explain" | "starting" | "live" | "paused" | "ended";
 const MIC_TEXT: Record<MicProblem, string> = {
   denied:
     "The browser has blocked the microphone for this page. Click the icon at the left of the address bar, allow the microphone, then start again.",
-  missing: "No microphone was found. Plug one in, or choose another microphone below, then start again.",
-  unavailable: "The microphone could not be started. Close other apps that may be using it, then start again.",
+  missing: "Plug in a microphone, then start again. The browser's list of microphones is empty.",
+  unavailable: "Another app may be holding the microphone. Close it, then start again.",
 };
 
 const GUIDES = [
@@ -31,6 +31,7 @@ interface Live {
   transcriber: WebSpeechTranscriber;
   capture: Capture | null;
   timer: number;
+  keepalive: number;
   minutes: number;
 }
 
@@ -73,6 +74,7 @@ export function Listen({ settings, onSettings, onHome }: {
     live.current = null;
     stopInput(l);
     window.clearInterval(l.timer);
+    window.clearInterval(l.keepalive);
     l.conn.close();
     if (ending !== "closed") setNotice(endingText(ending, l.minutes));
     setPhase("ended");
@@ -151,6 +153,7 @@ export function Listen({ settings, onSettings, onHome }: {
       transcriber: new WebSpeechTranscriber(),
       capture: null,
       timer: window.setInterval(() => driver.tick(now()), 250),
+      keepalive: 0,
       minutes: Math.round(ticket.session_max_s / 60),
     };
     live.current = l;
@@ -168,8 +171,13 @@ export function Listen({ settings, onSettings, onHome }: {
     if (!l) return;
     if (phase === "live") {
       stopInput(l);
+      // A paused session stays open: a ping every 30 s resets the server's idle timer.
+      l.keepalive = window.setInterval(() => l.conn.send({ type: "ping" }), 30_000);
       setPhase("paused");
-    } else if (await beginInput(l)) setPhase("live");
+    } else if (await beginInput(l)) {
+      window.clearInterval(l.keepalive);
+      setPhase("live");
+    }
   }
 
   if (!supported) {
@@ -205,7 +213,7 @@ export function Listen({ settings, onSettings, onHome }: {
             notices leaves the computer.
           </p>
           <p>
-            To suggest a word, Echo's server sends the last few sentences of text to Google's Gemini model. The
+            To suggest a word, Echo’s server sends the last few sentences of text to Google’s Gemini model. The
             conversation lasts only as long as the session: it is deleted when you close the page, and a session lasts
             at most ten minutes.
           </p>
@@ -233,10 +241,10 @@ export function Listen({ settings, onSettings, onHome }: {
   return (
     <main class="page listening" id="main">
       <div class="status-bar">
-        <p class={`status status-${phase}`} role="status">
+        <h1 class={`status status-${phase}`} aria-live="polite">
           <span class="status-dot" aria-hidden="true" style={{ "--level": Math.min(1, level * 4).toFixed(2) }} />
           {phase === "live" ? "Listening" : phase === "paused" ? "Paused" : "Stopped"}
-        </p>
+        </h1>
         <label class="toggle">
           <input type="checkbox" checked={showSaid} onChange={(e) => setShowSaid((e.target as HTMLInputElement).checked)} />
           <span>Show what I said</span>
@@ -271,7 +279,7 @@ export function Listen({ settings, onSettings, onHome }: {
       <WordStage
         cards={c.cards}
         waitingLabel={
-          ended ? "Echo has stopped listening." : phase === "paused" ? "Paused. Echo is not listening." : "The word will appear here when you get stuck."
+          ended ? "Echo has stopped listening." : phase === "paused" ? "Paused. Press Listen again to carry on." : "The word will appear here when you get stuck."
         }
         onHear={c.hear}
         onYes={c.yes}

@@ -43,8 +43,8 @@ too many messages; `4501` this server has no server-side acoustic detection.
 Limits held in the server whatever the edge does: one message is at most
 16,384 characters; a word at most 48; `context` at most 12 lines of 200; 40
 messages a second with bursts to 120; audio frames at most 16,000 bytes, 30 a
-second. A session ends after `SESSION_MAX_S` or `SESSION_IDLE_S` without speech
-input, with `{"type":"session_end","reason":"time"|"idle"}` before the close.
+second. A session ends after `SESSION_MAX_S`, or after `SESSION_IDLE_S` without speech
+input or a ping, with `{"type":"session_end","reason":"time"|"idle"}` before the close.
 
 ## `/ws` messages, page to server
 
@@ -56,7 +56,7 @@ input, with `{"type":"session_end","reason":"time"|"idle"}` before the close.
 | `acoustic` | `kind` (`filler` or `prolongation`), `at_ms`, `confidence` | an event from the on-device detector |
 | `context` | `lines` | earlier conversation, as turns |
 | `reject` | `rejected` (every word rejected for this stall) | asks again, excluding them |
-| `ping` | | answered with `pong` |
+| `ping` | | answered with `pong`; also resets the idle timer, so a paused page sends one every 30 s |
 
 ## `/ws` messages, server to page
 

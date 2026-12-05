@@ -111,6 +111,14 @@ async def main() -> None:
         "answers": recorder.answers,
     }, indent=2) + "\n")
     print("wrote", OUT.relative_to(ROOT), len(recorder.answers), "answers")
+    # The word each clip ends on, shown on the resting card before anything plays.
+    from backend.predictor.recorded import RecordedPredictor
+    replay = RecordedPredictor(OUT)
+    manifest = json.loads(CLIPS.read_text())
+    for clip in manifest["clips"]:
+        found = await replay.predict(clip["context"], clip["transcript"])
+        clip["found"] = found[0].word if found else ""
+    CLIPS.write_text(json.dumps(manifest, indent=2) + "\n")
 
 
 if __name__ == "__main__":

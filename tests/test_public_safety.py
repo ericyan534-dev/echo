@@ -262,6 +262,17 @@ def test_idle_cap(env):
         assert msg == {"type": "session_end", "reason": "idle"}
 
 
+def test_a_paused_page_keeps_its_session_by_pinging(env):
+    env.setenv("SESSION_IDLE_S", "0.5")
+    client = _client()
+    tok = _token(client)
+    with client.websocket_connect(f"/ws?token={tok}") as ws:
+        for _ in range(6):
+            time.sleep(0.2)
+            ws.send_json({"type": "ping"})
+            assert ws.receive_json() == {"type": "pong"}
+
+
 def test_oversized_and_flooding_messages_are_bounded(env):
     client = _client()
     tok = _token(client)

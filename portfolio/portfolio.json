@@ -7,6 +7,6 @@
   "version": "1.0.0",
   "status_url": "https://echo.liqianyan.com/api/status",
   "accent": "#ffd84d",
-  "before_you_open": "The examples play with sound and need no microphone; live listening uses your microphone in Chrome or Edge.",
+  "before_you_open": "The examples play with sound in any browser; live listening uses your microphone in Chrome or Edge.",
   "provenance": "Built at HackMIT 2026 as a word-finding co-pilot for aphasia, then rebuilt in December 2026 as a public app with per-visitor sessions, on-device detection and recorded demonstrations."
 }

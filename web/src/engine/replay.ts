@@ -27,6 +27,8 @@ export interface Clip {
   duration_ms: number;
   words: ClipWord[];
   transcript: string;
+  /** The word the recorded run ended on, for the resting card. */
+  found?: string;
 }
 
 export interface ReplayEvents extends ConnectionHandlers {

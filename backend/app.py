@@ -279,7 +279,8 @@ def create_app() -> FastAPI:
             registry.close(live.sid)
 
     async def _handle_ui(websocket: WebSocket, live: LiveSession, msg: dict) -> bool:
-        """Route one message. True when it was speech input (resets idle)."""
+        """Route one message. True when it resets the idle timer: speech input,
+        or a ping from a paused page."""
         sess = live.session
         pipeline = sess.pipeline
         kind = msg.get("type")
@@ -326,7 +327,10 @@ def create_app() -> FastAPI:
                 await pipeline.reject(rejected)
             return True
         if kind == "ping":
+            # A paused page pings to keep its session; the session cap still
+            # ends it, so an abandoned tab cannot hold one open for long.
             await websocket.send_json({"type": "pong"})
+            return True
         return False
 
     @app.websocket("/ws/audio")
