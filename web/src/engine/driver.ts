@@ -57,4 +57,27 @@ export class Driver {
   reject(words: string[]): void {
     if (words.length) this.out.send({ type: "reject", rejected: words });
   }
+
+  /** Ask for a word now, without waiting for a pause. */
+  help(): void {
+    this.out.send({ type: "help" });
+  }
+
+  /** The speaker confirmed the word: it completes their sentence on the server. */
+  accept(word: string): void {
+    this.out.send({ type: "accept", word });
+    this.turnOpen = false;
+  }
+
+  heard(word: string): void {
+    this.out.send({ type: "heard", word });
+  }
+
+  /** Typed input: the words of one sentence at once, spaced as if spoken. */
+  typed(words: string[], nowMs: number): void {
+    words.forEach((w, i) => {
+      const end = nowMs - (words.length - 1 - i) * 300;
+      this.word(w, end - 250, end);
+    });
+  }
 }

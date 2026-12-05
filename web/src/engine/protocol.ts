@@ -18,6 +18,8 @@ export type ServerMsg =
   | PredictionMsg
   | { type: "budget_exhausted" }
   | { type: "session_end"; reason: "time" | "idle" }
+  | { type: "need_words" }
+  | { type: "noted"; action: "accept" | "heard"; word: string }
   | { type: "pong" };
 
 export type ClientMsg =
@@ -27,6 +29,9 @@ export type ClientMsg =
   | { type: "acoustic"; kind: string; at_ms: number; confidence: number }
   | { type: "context"; lines: string[] }
   | { type: "reject"; rejected: string[] }
+  | { type: "help" }
+  | { type: "accept"; word: string }
+  | { type: "heard"; word: string }
   | { type: "ping" };
 
 export type Mode = "live" | "replay";
@@ -112,9 +117,7 @@ export class Connection {
         return;
       }
       if (msg.type === "session_end") this.end(msg.reason);
-      else if (msg.type === "budget_exhausted") {
-        handlers.onMessage(msg);
-      } else handlers.onMessage(msg);
+      else handlers.onMessage(msg);
     };
     ws.onclose = (ev) => this.end(ev.code === 1000 ? "closed" : "lost");
     ws.onerror = () => this.end("lost");

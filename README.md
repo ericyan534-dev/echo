@@ -15,7 +15,7 @@
 
 Echo is a word-finding aid built for aphasia. It listens while you talk, notices when you get stuck on a word, and shows the word it thinks you mean on a large card you can tap to hear.
 
-**Try it:** [echo.liqianyan.com](https://echo.liqianyan.com). Four recorded examples play in any browser with no microphone; live listening works in Chrome or Edge on a computer.
+**Try it:** [echo.liqianyan.com](https://echo.liqianyan.com). Four recorded examples play in any browser. Speaking to Echo works in Chrome or Edge on a computer, and typing the start of a sentence works everywhere. "Help me find a word" asks at any moment; the words you confirm are kept on your device in "Words I looked for".
 
 ## How it works
 

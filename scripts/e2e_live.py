@@ -129,6 +129,27 @@ async def run_prefetch(target: Target) -> bool:
     return ok
 
 
+async def run_help_and_feedback(target: Target) -> bool:
+    """On request: the word comes without waiting for a pause; Yes completes
+    the sentence on the server, and the next request uses it."""
+    async with target.connect() as ws:
+        await ws.send(json.dumps({"type": "context", "lines": ["What are you cooking?"]}))
+        await say(ws, ["I", "am", "boiling", "water", "in", "the"])
+        t0 = time.perf_counter()
+        await ws.send(json.dumps({"type": "help"}))
+        msg = await recv_prediction(ws)
+        wall_ms = (time.perf_counter() - t0) * 1000
+        word = msg["candidates"][0]["word"] if msg["candidates"] else ""
+        await ws.send(json.dumps({"type": "accept", "word": word}))
+        noted = json.loads(await asyncio.wait_for(ws.recv(), 5))
+    ok = msg["trigger"] == "request" and bool(word) and noted == {
+        "type": "noted", "action": "accept", "word": word}
+    print(f"  [{'PASS' if ok else 'FAIL'}] help on request, then Yes (word={word!r}, "
+          f"round trip {wall_ms:.0f} ms, server noted the Yes: {noted.get('action') == 'accept'})")
+    print(f"         predicted: {[(c['word'], c['confidence']) for c in msg['candidates']]}")
+    return ok
+
+
 async def run_acoustic(target: Target) -> bool:
     """The recorded "um" clip streamed to /ws/audio: the server's own detector
     must fire. Local servers with the acoustic extra only."""
@@ -195,6 +216,8 @@ async def run(target: Target, local: bool) -> list[bool]:
         print("  (retrying once: one slow model round can miss the window)")
         ok = await run_prefetch(target)
     results.append(ok)
+    print("\nOn request and feedback:")
+    results.append(await run_help_and_feedback(target))
     if local and "server" in status.get("acoustic", ""):
         print("\nAcoustic:")
         results.append(await run_acoustic(target))

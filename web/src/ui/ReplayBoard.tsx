@@ -19,7 +19,7 @@ export function ReplayBoard({ settings, autoplay }: { settings: Settings; autopl
   const [muted, setMuted] = useState(false);
   const handle = useRef<ReplayHandle | null>(null);
   const clock = useRef(0);
-  const c = useCards({ ...settings, speakAutomatically: false, now: () => clock.current });
+  const c = useCards({ ...settings, now: () => clock.current });
 
   useEffect(() => {
     loadClips().then(setClips, () => {
@@ -155,7 +155,11 @@ export function ReplayBoard({ settings, autoplay }: { settings: Settings; autopl
           </button>
         )}
         <label class="toggle">
-          <input type="checkbox" checked={!muted} onChange={(e) => setMuted(!(e.target as HTMLInputElement).checked)} />
+          <input type="checkbox" checked={!muted} onChange={(e) => {
+              const m = !(e.target as HTMLInputElement).checked;
+              setMuted(m);
+              handle.current?.setMuted(m);
+            }} />
           <span>Play the sound</span>
         </label>
       </div>

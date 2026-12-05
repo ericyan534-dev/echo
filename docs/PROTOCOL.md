@@ -55,7 +55,10 @@ input or a ping, with `{"type":"session_end","reason":"time"|"idle"}` before the
 | `turn_end` | | the sentence is over (2.5 s of quiet, 4 s after a suggestion) |
 | `acoustic` | `kind` (`filler` or `prolongation`), `at_ms`, `confidence` | an event from the on-device detector |
 | `context` | `lines` | earlier conversation, as turns |
-| `reject` | `rejected` (every word rejected for this stall) | asks again, excluding them |
+| `reject` | `rejected` (every word rejected for this stall) | asks again, excluding them; recorded as "no" |
+| `help` | | asks for a word now for the sentence so far (or the last turn), past the automatic triggers' gap; trigger `request` |
+| `accept` | `word` | the speaker said yes: the word completes the stalled sentence in the conversation record, and the search ends |
+| `heard` | `word` | the speaker tapped the card to hear it; recorded |
 | `ping` | | answered with `pong`; also resets the idle timer, so a paused page sends one every 30 s |
 
 ## `/ws` messages, server to page
@@ -65,6 +68,8 @@ input or a ping, with `{"type":"session_end","reason":"time"|"idle"}` before the
 | `prediction` | `fragment`, `trigger`, `served` (`live`, `prefetch`, `prefetch-stale`, `reject`), `latency_ms`, `final`, `candidates` (`word`, `confidence`, at most three) |
 | `budget_exhausted` | today's model budget (or this session's) is spent; sent once in place of an empty card |
 | `session_end` | `reason`: `time` or `idle` |
+| `need_words` | a `help` arrived before anything was said |
+| `noted` | `action` (`accept` or `heard`), `word` (empty when there was nothing to accept) |
 | `pong` | |
 
 A streaming predictor sends the first word early as a prediction with

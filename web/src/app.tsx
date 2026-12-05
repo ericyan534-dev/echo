@@ -1,11 +1,13 @@
 import { useEffect, useState } from "preact/hooks";
 import { Gear } from "./ui/icons";
+import { History } from "./ui/History";
 import { Home } from "./ui/Home";
 import { Listen } from "./ui/Listen";
 import { useSettings, type Settings } from "./ui/settings";
 
-type Route = "/" | "/listen";
-const routeOf = (path: string): Route => (path.startsWith("/listen") ? "/listen" : "/");
+type Route = "/" | "/listen" | "/history";
+const routeOf = (path: string): Route =>
+  path.startsWith("/listen") ? "/listen" : path.startsWith("/history") ? "/history" : "/";
 
 export function App() {
   const [route, setRoute] = useState<Route>(routeOf(location.pathname));
@@ -44,6 +46,18 @@ export function App() {
           </span>
           Echo
         </a>
+        <nav class="top-nav" aria-label="Echo">
+        <a
+          class="btn btn-quiet btn-small"
+          href="/history"
+          aria-current={route === "/history" ? "page" : undefined}
+          onClick={(e) => {
+            e.preventDefault();
+            go("/history");
+          }}
+        >
+          <span>Words I looked for</span>
+        </a>
         <button
           type="button"
           class="btn btn-quiet btn-small"
@@ -53,12 +67,15 @@ export function App() {
         >
           <Gear size={20} /> <span>Settings</span>
         </button>
+        </nav>
       </header>
       {open ? <SettingsPanel settings={settings} patch={patch} onClose={() => setOpen(false)} /> : null}
       {route === "/" ? (
         <Home settings={settings} onListen={() => go("/listen")} />
+      ) : route === "/listen" ? (
+        <Listen settings={settings} onSettings={patch} onHome={() => go("/")} onHistory={() => go("/history")} />
       ) : (
-        <Listen settings={settings} onSettings={patch} onHome={() => go("/")} />
+        <History settings={settings} onHome={() => go("/")} onListen={() => go("/listen")} />
       )}
       <footer class="foot page-wide">
         <p>

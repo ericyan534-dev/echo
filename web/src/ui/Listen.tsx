@@ -2,45 +2,56 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import { AcousticEngine } from "../engine/acoustic";
 import { listMicrophones, startCapture, type Capture, type MicProblem } from "../engine/capture";
 import { Driver } from "../engine/driver";
+import { addHistory } from "../engine/history";
 import { acousticModels } from "../engine/ort";
 import { Connection, requestSession, type Ending } from "../engine/protocol";
-import { liveListeningSupported, WebSpeechTranscriber } from "../engine/transcriber";
-import { Back, Mic, Pause, Play, Stop } from "./icons";
+import { liveListeningSupported, tokenize, WebSpeechTranscriber } from "../engine/transcriber";
+import { Back, Keyboard, Mic, Pause, Play, Search, Stop } from "./icons";
 import type { Settings } from "./settings";
-import { useCards } from "./useCards";
+import { useCards, type Outcome } from "./useCards";
 import { endingText, refusalText } from "./words";
 import { WordStage } from "./WordStage";
 
 type Phase = "explain" | "starting" | "live" | "paused" | "ended";
+type Mode = "voice" | "type";
 
 const MIC_TEXT: Record<MicProblem, string> = {
   denied:
-    "The browser has blocked the microphone for this page. Click the icon at the left of the address bar, allow the microphone, then start again.",
-  missing: "Plug in a microphone, then start again. The browser's list of microphones is empty.",
-  unavailable: "Another app may be holding the microphone. Close it, then start again.",
+    "The browser has blocked the microphone for this page. Click the icon at the left of the address bar, allow the microphone, then start again. Typing works too.",
+  missing: "Plug in a microphone, then start again. The browser’s list of microphones is empty. Typing works too.",
+  unavailable: "Another app may be holding the microphone. Close it, then start again. Typing works too.",
 };
 
-const GUIDES = [
-  { lead: "Read this aloud, and stop before the last word.", line: "I made some toast in the …" },
-  { lead: "Now try a hesitation. Say “um” where the word should be.", line: "We are flying to the biggest city in Japan, um …" },
-];
+const GUIDES: Record<Mode, { lead: string; line: string }[]> = {
+  voice: [
+    { lead: "Read this aloud, and stop before the last word.", line: "I made some toast in the …" },
+    { lead: "Now try a hesitation. Say “um” where the word should be.", line: "We are flying to the biggest city in Japan, um …" },
+  ],
+  type: [
+    { lead: "Type the start of a sentence, then press Help me find a word.", line: "I made some toast in the" },
+    { lead: "Try one that describes the word instead.", line: "I need to call the man who fixes pipes" },
+  ],
+};
 
 interface Live {
+  mode: Mode;
   conn: Connection;
   driver: Driver;
-  transcriber: WebSpeechTranscriber;
+  transcriber: WebSpeechTranscriber | null;
   capture: Capture | null;
   timer: number;
   keepalive: number;
   minutes: number;
 }
 
-export function Listen({ settings, onSettings, onHome }: {
+export function Listen({ settings, onSettings, onHome, onHistory }: {
   settings: Settings;
   onSettings(p: Partial<Settings>): void;
   onHome(): void;
+  onHistory(): void;
 }) {
-  const supported = liveListeningSupported();
+  const voiceOk = liveListeningSupported();
+  const [mode, setMode] = useState<Mode>(voiceOk ? "voice" : "type");
   const [phase, setPhase] = useState<Phase>("explain");
   const [notice, setNotice] = useState("");
   const [said, setSaid] = useState<string[]>([]);
@@ -49,21 +60,33 @@ export function Listen({ settings, onSettings, onHome }: {
   const [level, setLevel] = useState(0);
   const [mics, setMics] = useState<MediaDeviceInfo[]>([]);
   const [guide, setGuide] = useState(0);
+  const [draft, setDraft] = useState("");
+  const [found, setFound] = useState(0);
+  const sentWords = useRef<string[]>([]);
   const live = useRef<Live | null>(null);
   const t0 = useRef(0);
   const now = () => performance.now() - t0.current;
-  const c = useCards({ ...settings, now });
+  const record = (o: Outcome) => {
+    addHistory({ word: o.word, outcome: o.found ? "found" : "none", sentence: o.sentence, at: Date.now() });
+    if (o.found) {
+      setFound((n) => n + 1);
+      // A confirmed word finishes the sentence on the server; typing starts afresh.
+      sentWords.current = [];
+      setDraft("");
+    }
+  };
+  const c = useCards({ ...settings, now, onOutcome: record });
 
   useEffect(() => () => teardown("closed"), []);
   useEffect(() => {
-    if (c.cards.current && guide < GUIDES.length + 1 && c.cards.current.id > guide) setGuide(c.cards.current.id);
+    if (c.cards.current && c.cards.current.id > guide) setGuide(c.cards.current.id);
   }, [c.cards.current?.id]);
 
   function stopInput(l: Live): void {
-    l.transcriber.stop();
+    l.transcriber?.stop();
     l.capture?.stop();
     l.capture = null;
-    l.driver.endTurn();
+    if (l.mode === "voice") l.driver.endTurn();
     setInterim([]);
     setLevel(0);
   }
@@ -80,7 +103,7 @@ export function Listen({ settings, onSettings, onHome }: {
     setPhase("ended");
   }
 
-  async function beginInput(l: Live): Promise<boolean> {
+  async function beginVoice(l: Live): Promise<boolean> {
     let engine: AcousticEngine | null = null;
     try {
       engine = new AcousticEngine(await acousticModels());
@@ -107,6 +130,7 @@ export function Listen({ settings, onSettings, onHome }: {
     }
     l.capture = cap;
     listMicrophones().then(setMics, () => setMics([]));
+    l.transcriber = new WebSpeechTranscriber();
     l.transcriber.start(now, {
       onWord(text, start, end) {
         l.driver.word(text, start, end);
@@ -118,14 +142,15 @@ export function Listen({ settings, onSettings, onHome }: {
           setNotice(MIC_TEXT.denied);
           teardown("closed");
         } else if (p === "network") {
-          setNotice("Speech recognition lost touch with the browser's speech service. Echo keeps trying.");
+          setNotice("Speech recognition lost touch with the browser’s speech service. Echo keeps trying, and typing works meanwhile.");
         }
       },
     });
     return true;
   }
 
-  async function start(): Promise<void> {
+  async function start(chosen: Mode): Promise<void> {
+    setMode(chosen);
     setNotice("");
     setPhase("starting");
     const ticket = await requestSession("live");
@@ -138,27 +163,34 @@ export function Listen({ settings, onSettings, onHome }: {
     c.reset();
     setSaid([]);
     setGuide(0);
+    setDraft("");
+    sentWords.current = [];
     const conn = Connection.open(ticket.token, {
       onMessage(msg) {
         if (msg.type === "prediction") c.receive(msg);
         else if (msg.type === "budget_exhausted") teardown("budget");
+        else if (msg.type === "need_words") setNotice("Say or type a few words of the sentence first, then ask again.");
       },
       onEnd: (e) => teardown(e),
     });
     const driver = new Driver(conn);
     c.driver.current = driver;
     const l: Live = {
+      mode: chosen,
       conn,
       driver,
-      transcriber: new WebSpeechTranscriber(),
+      transcriber: null,
       capture: null,
-      timer: window.setInterval(() => driver.tick(now()), 250),
+      // Typed sentences arrive whole, so only speech needs the pause clock.
+      timer: chosen === "voice" ? window.setInterval(() => driver.tick(now()), 250) : 0,
       keepalive: 0,
       minutes: Math.round(ticket.session_max_s / 60),
     };
     live.current = l;
-    if (await beginInput(l)) setPhase("live");
-    else {
+    if (chosen === "type" || (await beginVoice(l))) {
+      if (chosen === "type") l.keepalive = window.setInterval(() => conn.send({ type: "ping" }), 30_000);
+      setPhase("live");
+    } else {
       live.current = null;
       window.clearInterval(l.timer);
       conn.close();
@@ -174,28 +206,29 @@ export function Listen({ settings, onSettings, onHome }: {
       // A paused session stays open: a ping every 30 s resets the server's idle timer.
       l.keepalive = window.setInterval(() => l.conn.send({ type: "ping" }), 30_000);
       setPhase("paused");
-    } else if (await beginInput(l)) {
+    } else if (await beginVoice(l)) {
       window.clearInterval(l.keepalive);
       setPhase("live");
     }
   }
 
-  if (!supported) {
-    return (
-      <main class="page listen" id="main">
-        <BackLink onHome={onHome} />
-        <h1>Live listening needs Chrome or Edge on a computer for now.</h1>
-        <p class="lede">
-          Echo turns speech into text with the speech recognition built into Chrome and Edge. The four recorded examples
-          work in this browser, and they run the same detector and the same word model.
-        </p>
-        <div class="actions">
-          <button type="button" class="btn btn-primary btn-big" onClick={onHome}>
-            <Play /> <span>Watch the recorded examples</span>
-          </button>
-        </div>
-      </main>
-    );
+  /** Send what is typed (new words only, or the whole sentence if it was
+   * edited), then ask for the word. */
+  function helpMe(): void {
+    const l = live.current;
+    if (!l) return;
+    setNotice("");
+    const words = tokenize(draft);
+    if (l.mode === "type" && words.length) {
+      const prev = sentWords.current;
+      const extends_ = prev.every((w, i) => words[i] === w);
+      if (!extends_) l.driver.endTurn();
+      const fresh = extends_ ? words.slice(prev.length) : words;
+      l.driver.typed(fresh, now());
+      sentWords.current = words;
+      setSaid(words);
+    }
+    l.driver.help();
   }
 
   if (phase === "explain" || phase === "starting" || (phase === "ended" && !live.current && !c.cards.current)) {
@@ -204,18 +237,22 @@ export function Listen({ settings, onSettings, onHome }: {
         <BackLink onHome={onHome} />
         <h1>Before Echo listens</h1>
         <div class="explain">
-          <p>
-            Your browser turns your speech into text with its own speech service: Chrome sends the audio to Google, and
-            Edge sends it to Microsoft.
-          </p>
-          <p>
-            Echo listens for “um”, “uh” and held sounds with a small model that runs on this computer. Only what it
-            notices leaves the computer.
-          </p>
+          {voiceOk ? (
+            <p>
+              With your voice, the browser turns speech into text with its own speech service: Chrome sends the audio
+              to Google, and Edge sends it to Microsoft. Echo listens for “um”, “uh” and held sounds with a small model
+              that runs on this computer, and only what it notices leaves the computer.
+            </p>
+          ) : (
+            <p>
+              Speaking to Echo needs Chrome or Edge on a computer for now. In this browser you can type the start of a
+              sentence instead, and Echo finds the word the same way.
+            </p>
+          )}
           <p>
             To suggest a word, Echo’s server sends the last few sentences of text to Google’s Gemini model. The
             conversation lasts only as long as the session: it is deleted when you close the page, and a session lasts
-            at most ten minutes.
+            at most ten minutes. The words you look for are kept on this device, in “Words I looked for”.
           </p>
         </div>
         {notice ? (
@@ -224,31 +261,46 @@ export function Listen({ settings, onSettings, onHome }: {
           </p>
         ) : null}
         <div class="actions">
-          <button type="button" class="btn btn-primary btn-big" onClick={() => void start()} disabled={phase === "starting"}>
-            <Mic /> <span>{phase === "starting" ? "Asking for the microphone" : "Start listening"}</span>
+          {voiceOk ? (
+            <button type="button" class="btn btn-primary btn-big" onClick={() => void start("voice")} disabled={phase === "starting"}>
+              <Mic /> <span>{phase === "starting" && mode === "voice" ? "Asking for the microphone" : "Start listening"}</span>
+            </button>
+          ) : null}
+          <button
+            type="button"
+            class={`btn btn-big ${voiceOk ? "btn-quiet" : "btn-primary"}`}
+            onClick={() => void start("type")}
+            disabled={phase === "starting"}
+          >
+            <Keyboard /> <span>{phase === "starting" && mode === "type" ? "Starting" : "Type instead"}</span>
           </button>
           <button type="button" class="btn btn-quiet" onClick={onHome}>
             <Back /> <span>Back to the examples</span>
           </button>
         </div>
-        <p class="fine">The browser will ask for the microphone next. Echo uses it only while this page is open and listening.</p>
+        {voiceOk ? (
+          <p class="fine">The browser will ask for the microphone next. Echo uses it only while this page is open and listening.</p>
+        ) : null}
       </main>
     );
   }
 
-  const g = GUIDES[guide];
+  const g = GUIDES[mode][guide];
   const ended = phase === "ended";
+  const typing = mode === "type";
   return (
     <main class="page listening" id="main">
       <div class="status-bar">
         <h1 class={`status status-${phase}`} aria-live="polite">
           <span class="status-dot" aria-hidden="true" style={{ "--level": Math.min(1, level * 4).toFixed(2) }} />
-          {phase === "live" ? "Listening" : phase === "paused" ? "Paused" : "Stopped"}
+          {ended ? "Stopped" : typing ? "Ready for your sentence" : phase === "live" ? "Listening" : "Paused"}
         </h1>
-        <label class="toggle">
-          <input type="checkbox" checked={showSaid} onChange={(e) => setShowSaid((e.target as HTMLInputElement).checked)} />
-          <span>Show what I said</span>
-        </label>
+        {!typing ? (
+          <label class="toggle">
+            <input type="checkbox" checked={showSaid} onChange={(e) => setShowSaid((e.target as HTMLInputElement).checked)} />
+            <span>Show what I said</span>
+          </label>
+        ) : null}
       </div>
 
       {g && !ended ? (
@@ -264,7 +316,29 @@ export function Listen({ settings, onSettings, onHome }: {
         </p>
       ) : null}
 
-      {showSaid ? (
+      {typing && !ended ? (
+        <form
+          class="typed"
+          onSubmit={(e) => {
+            e.preventDefault();
+            helpMe();
+          }}
+        >
+          <label class="field">
+            <span>Your sentence so far</span>
+            <input
+              type="text"
+              value={draft}
+              autoComplete="off"
+              maxLength={300}
+              placeholder="I made some toast in the"
+              onInput={(e) => setDraft((e.target as HTMLInputElement).value)}
+            />
+          </label>
+        </form>
+      ) : null}
+
+      {showSaid && !typing ? (
         <p class="transcript">
           {said.length || interim.length ? (
             <>
@@ -279,7 +353,13 @@ export function Listen({ settings, onSettings, onHome }: {
       <WordStage
         cards={c.cards}
         waitingLabel={
-          ended ? "Echo has stopped listening." : phase === "paused" ? "Paused. Press Listen again to carry on." : "The word will appear here when you get stuck."
+          ended
+            ? "Echo has stopped listening."
+            : typing
+              ? "The word will appear here when you ask for it."
+              : phase === "paused"
+                ? "Paused. Press Listen again to carry on."
+                : "The word will appear here when you get stuck."
         }
         onHear={c.hear}
         onYes={c.yes}
@@ -290,8 +370,8 @@ export function Listen({ settings, onSettings, onHome }: {
       <div class="thumb-bar">
         {ended ? (
           <>
-            <button type="button" class="btn btn-primary btn-big" onClick={() => void start()}>
-              <Mic /> <span>Start again</span>
+            <button type="button" class="btn btn-primary btn-big" onClick={() => void start(mode)}>
+              {typing ? <Keyboard /> : <Mic />} <span>Start again</span>
             </button>
             <button type="button" class="btn btn-quiet" onClick={onHome}>
               <Back /> <span>Back to the examples</span>
@@ -299,9 +379,14 @@ export function Listen({ settings, onSettings, onHome }: {
           </>
         ) : (
           <>
-            <button type="button" class="btn btn-quiet btn-big" onClick={() => void pause()}>
-              {phase === "live" ? <Pause /> : <Play />} <span>{phase === "live" ? "Pause" : "Listen again"}</span>
+            <button type="button" class="btn btn-primary btn-big" onClick={helpMe} disabled={phase === "paused"}>
+              <Search /> <span>Help me find a word</span>
             </button>
+            {!typing ? (
+              <button type="button" class="btn btn-quiet btn-big" onClick={() => void pause()}>
+                {phase === "live" ? <Pause /> : <Play />} <span>{phase === "live" ? "Pause" : "Listen again"}</span>
+              </button>
+            ) : null}
             <button type="button" class="btn btn-quiet btn-big" onClick={() => teardown("closed")}>
               <Stop /> <span>Stop</span>
             </button>
@@ -309,14 +394,30 @@ export function Listen({ settings, onSettings, onHome }: {
         )}
       </div>
 
-      {mics.length > 1 ? (
+      {found > 0 ? (
+        <p class="fine">
+          {found === 1 ? "One word" : `${found} words`} saved to{" "}
+          <a
+            href="/history"
+            onClick={(e) => {
+              e.preventDefault();
+              onHistory();
+            }}
+          >
+            Words I looked for
+          </a>
+          .
+        </p>
+      ) : null}
+
+      {mics.length > 1 && !typing ? (
         <label class="field">
           <span>Microphone</span>
           <select
             value={settings.microphone}
             onChange={(e) => onSettings({ microphone: (e.target as HTMLSelectElement).value })}
           >
-            <option value="">The computer's default</option>
+            <option value="">The computer’s default</option>
             {mics.map((m, i) => (
               <option key={m.deviceId} value={m.deviceId}>
                 {m.label || `Microphone ${i + 1}`}

@@ -326,6 +326,20 @@ def create_app() -> FastAPI:
             if rejected:
                 await pipeline.reject(rejected)
             return True
+        if kind == "help":
+            if await pipeline.request_help() is None:
+                await websocket.send_json({"type": "need_words"})
+            return True
+        if kind == "accept":
+            word = str(msg.get("word", ""))[:MAX_WORD_CHARS]
+            ok = pipeline.accept(word)
+            await websocket.send_json({"type": "noted", "action": "accept", "word": word if ok else ""})
+            return True
+        if kind == "heard":
+            word = str(msg.get("word", ""))[:MAX_WORD_CHARS]
+            pipeline.note_heard(word)
+            await websocket.send_json({"type": "noted", "action": "heard", "word": word})
+            return True
         if kind == "ping":
             # A paused page pings to keep its session; the session cap still
             # ends it, so an abandoned tab cannot hold one open for long.

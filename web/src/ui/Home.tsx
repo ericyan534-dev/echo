@@ -1,6 +1,6 @@
 import { useState } from "preact/hooks";
 import { liveListeningSupported } from "../engine/transcriber";
-import { Mic, Play } from "./icons";
+import { Keyboard, Mic, Play } from "./icons";
 import { ReplayBoard } from "./ReplayBoard";
 import type { Settings } from "./settings";
 
@@ -39,13 +39,13 @@ export function Home({ settings, onListen }: { settings: Settings; onListen(): v
                 onListen();
               }}
             >
-              <Mic /> <span>Try it with my voice</span>
+              {live ? <Mic /> : <Keyboard />} <span>{live ? "Try it with my voice" : "Try it by typing"}</span>
             </a>
           </div>
           <p class="fine">
             {live
-              ? "The examples play in any browser. Trying it with your voice uses the microphone, in Chrome or Edge on a computer."
-              : "The examples play in this browser. Live listening needs Chrome or Edge on a computer for now."}
+              ? "The examples play in any browser. Trying it with your voice uses the microphone, in Chrome or Edge on a computer; typing works everywhere."
+              : "The examples play in this browser, and you can try Echo by typing. Speaking to it needs Chrome or Edge on a computer for now."}
           </p>
         </div>
         <ReplayBoard settings={settings} autoplay={autoplay} />

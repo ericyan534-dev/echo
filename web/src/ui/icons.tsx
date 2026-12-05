@@ -58,3 +58,19 @@ export const Back = ({ size = 24 }: P) => base(size, <path d="M15 5l-7 7 7 7" />
 
 export const Again = ({ size = 24 }: P) =>
   base(size, [<path key="a" d="M4 12a8 8 0 1 0 2.4-5.7" />, <path key="b" d="M4 4v5h5" />]);
+
+export const Keyboard = ({ size = 24 }: P) =>
+  base(size, [
+    <rect key="a" x="2.5" y="6" width="19" height="12" rx="2.5" />,
+    <path key="b" d="M6.5 10h.01M10 10h.01M14 10h.01M17.5 10h.01M8 14h8" />,
+  ]);
+
+export const Search = ({ size = 24 }: P) =>
+  base(size, [<circle key="a" cx="11" cy="11" r="6.5" />, <path key="b" d="M16 16l4.5 4.5" />]);
+
+export const Trash = ({ size = 24 }: P) =>
+  base(size, [
+    <path key="a" d="M4.5 7h15" />,
+    <path key="b" d="M9.5 7V4.5h5V7" />,
+    <path key="c" d="M6.5 7l1 13h9l1-13" />,
+  ]);

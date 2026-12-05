@@ -109,6 +109,11 @@ class EchoPipeline:
         self._rejected_this_stall: list[str] = []
         self._reject_inflight = False  # serialize rapid double-rejects
 
+        # What the speaker said about each suggestion, in order: (word,
+        # outcome) with outcome "yes", "no" or "heard". Lives and dies with
+        # the session; it shapes later predictions through the conversation.
+        self.feedback: list[tuple[str, str]] = []
+
     async def run(self, stream: AsyncIterator) -> None:
         async for item in stream:
             await self.handle(item)
@@ -394,6 +399,41 @@ class EchoPipeline:
                     served="live", final=False))
         return candidates
 
+    # --- on request and feedback -------------------------------------------
+    async def request_help(self) -> Prediction | None:
+        """The speaker (or a partner) asked for a word. Predict for the
+        sentence so far right away, past the automatic triggers' debounce and
+        gap; with nothing said yet this turn, use the last finished turn."""
+        fragment = self.detector.fragment
+        if not fragment.strip() and self.conversation.turns:
+            fragment = self.conversation.turns[-1]
+        if not fragment.strip():
+            return None
+        event = StallEvent(fragment=fragment, trigger="request", at_ms=0,
+                           already_served=self.detector.served_this_turn())
+        return await self._predict(event)
+
+    def accept(self, word: str) -> bool:
+        """The speaker confirmed a word. It completes the sentence they were
+        saying, which goes into the conversation record (so later
+        predictions and the entity memory see it), and the search is over."""
+        word = str(word).strip()
+        if not word or self._last_stall_fragment is None:
+            return False
+        self.conversation.add_turn(f"{self._last_stall_fragment} {word}".strip())
+        self.feedback.append((word, "yes"))
+        self.detector.reset()
+        self._invalidate_shadow()
+        self._last_stall_fragment = None
+        self._rejected_this_stall = []
+        return True
+
+    def note_heard(self, word: str) -> None:
+        """The speaker tapped a card to hear it."""
+        word = str(word).strip()
+        if word:
+            self.feedback.append((word, "heard"))
+
     # --- reject path --------------------------------------------------------
     async def reject(self, rejected: list[str]) -> Prediction | None:
         """The speaker rejected served word(s): re-predict for the last served
@@ -413,6 +453,7 @@ class EchoPipeline:
                 w = str(w).strip()
                 if w and w not in self._rejected_this_stall:
                     self._rejected_this_stall.append(w)
+                    self.feedback.append((w, "no"))
             t0 = time.perf_counter()
             try:
                 candidates = await asyncio.wait_for(
