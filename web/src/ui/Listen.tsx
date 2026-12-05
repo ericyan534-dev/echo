@@ -178,12 +178,14 @@ export function Listen({ settings, onSettings, onHome }: {
         <BackLink onHome={onHome} />
         <h1>Live listening needs Chrome or Edge on a computer for now.</h1>
         <p class="lede">
-          This browser has no speech recognition Echo can use. The four recorded examples work here, and they run the
-          same detector and the same word model.
+          Echo turns speech into text with the speech recognition built into Chrome and Edge. The four recorded examples
+          work in this browser, and they run the same detector and the same word model.
         </p>
-        <button type="button" class="btn btn-primary" onClick={onHome}>
-          <Play /> <span>Watch the recorded examples</span>
-        </button>
+        <div class="actions">
+          <button type="button" class="btn btn-primary btn-big" onClick={onHome}>
+            <Play /> <span>Watch the recorded examples</span>
+          </button>
+        </div>
       </main>
     );
   }
