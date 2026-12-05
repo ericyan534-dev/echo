@@ -15,7 +15,7 @@
 
 Echo is a word-finding aid built for aphasia. It listens while you talk, notices when you get stuck on a word, and shows the word it thinks you mean on a large card you can tap to hear.
 
-**Try it:** [echo.liqianyan.com](https://echo.liqianyan.com). Four recorded examples play in any browser. Speaking to Echo works in Chrome or Edge on a computer, and typing the start of a sentence works everywhere. "Help me find a word" asks at any moment; the words you confirm are kept on your device in "Words I looked for".
+**Try it:** [echo.liqianyan.com](https://echo.liqianyan.com). Four recorded examples play first, in any browser. Then Listen works by voice in every browser, or by typing; "Help me find a word" asks at any moment, and a new card can show only the first sound until tapped. My words (names and things you often reach for), History (with print and CSV export for a therapist) and Settings (text size, colours, hand, hint level, microphone, and a pause threshold you can measure by reading aloud) stay on your device.
 
 ## How it works
 
@@ -52,7 +52,7 @@ Open http://127.0.0.1:4530. For front-end work, run `npm run dev` in `web/`, whi
 
 ## Privacy
 
-Live listening uses the browser's speech recognition, which sends audio to Google in Chrome and to Microsoft in Edge. Echo's own detector runs on the device and sends only the events it notices. To suggest a word the server sends the last few sentences of text to Google's Gemini; Echo's server keeps what a visitor says in memory for that session only, which ends when the page closes or after ten minutes, and its logs carry no speech or text.
+In Chrome and Edge on a computer, live listening uses the browser's own speech recognition, run by the browser's maker. In other browsers the page's on-device voice detector cuts speech into short segments and sends them to Echo's server, which has a cloud model transcribe each one verbatim and keeps nothing. Echo's own filler and held-sound detector runs on the device and sends only the events it notices. To suggest a word the server sends the last few sentences of text, with the visitor's My words as hints, to a cloud language model. A session's conversation lives in server memory only until the page closes or ten minutes pass, the logs carry no speech or text, and history, My words and settings stay in the visitor's browser.
 
 ## Layout
 

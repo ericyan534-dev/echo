@@ -3,10 +3,14 @@
   "pitch": "Echo notices when a word won't come and shows it on a card.",
   "url": "https://echo.liqianyan.com",
   "source": "https://github.com/ericyan534-dev/echo",
-  "stack": ["Python and FastAPI", "Preact and TypeScript", "ONNX Runtime Web"],
+  "stack": [
+    "Python and FastAPI",
+    "Preact and TypeScript",
+    "ONNX Runtime Web"
+  ],
   "version": "1.0.0",
   "status_url": "https://echo.liqianyan.com/api/status",
   "accent": "#ffd84d",
-  "before_you_open": "The examples play with sound in any browser; live listening uses your microphone in Chrome or Edge.",
-  "provenance": "Built at HackMIT 2026 as a word-finding co-pilot for aphasia, then rebuilt in December 2026 as a public app with per-visitor sessions, on-device detection and recorded demonstrations."
+  "before_you_open": "The recorded examples play with sound in any browser, and live listening asks for your microphone.",
+  "provenance": "Built at HackMIT 2026 as a word-finding co-pilot for aphasia, then rebuilt in December 2026 as a complete web app: per-visitor sessions, on-device detection, listening in every browser, My words, History and Settings."
 }

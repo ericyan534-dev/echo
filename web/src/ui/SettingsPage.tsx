@@ -59,7 +59,7 @@ export function SettingsPage({ settings, patch }: { settings: Settings; patch(p:
           ))}
         </fieldset>
         <fieldset>
-          <legend>Buttons on the side of</legend>
+          <legend>The hand I use</legend>
           {(["right", "left"] as const).map((h) => (
             <label key={h} class="choice">
               <input type="radio" name="hand" checked={settings.hand === h} onChange={() => patch({ hand: h })} />
@@ -215,7 +215,8 @@ function Calibration({ settings, patch }: { settings: Settings; patch(p: Partial
           onInput={(e) => patch({ pauseMs: Number((e.target as HTMLInputElement).value) })} />
       </label>
       <p class="band-note">
-        Or let Echo measure your pace: press Start, read the passage aloud the way you usually talk, then press Done.
+        Or let Echo measure your pace: press Measure my pace, read the passage aloud the way you usually talk, then
+        press Done.
       </p>
       {state === "reading" ? <p class="guide-line passage">{PASSAGE}</p> : null}
       <div class="actions">

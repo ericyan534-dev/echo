@@ -204,7 +204,7 @@ def start_local(port: int) -> subprocess.Popen:
 
 async def run(target: Target, local: bool) -> list[bool]:
     status = httpx.get(f"{target.base}/api/status", timeout=10).json()
-    print(f"/api/status: provider={status['provider']} model={status['model']} live={status['live']}")
+    print(f"/api/status: live={status['live']} transcription={status.get('transcription')}")
     assert status["live"], "live sessions are not available"
     results = []
     print("\nLive cases:")
