@@ -1,0 +1,18 @@
+# Text files are stored with LF in the repository and checked out with LF on
+# every platform, so a Windows working copy cannot produce a whole-repo diff.
+* text=auto eol=lf
+
+# Windows-only scripts keep CRLF in the working copy.
+*.ps1 text eol=crlf
+
+# Binary assets.
+*.pt binary
+*.onnx binary
+*.png binary
+*.avif binary
+*.webm binary
+*.mp4 binary
+*.wav binary
+*.mp3 binary
+*.ogg binary
+*.woff2 binary
