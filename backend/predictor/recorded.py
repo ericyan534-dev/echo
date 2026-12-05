@@ -22,6 +22,14 @@ def _key(fragment: str) -> str:
     return " ".join(fragment.lower().split())
 
 
+def recorded_key(fragment: str, excluded: list[str] | None = None) -> str:
+    """The file's key: the fragment, plus the rejected words when there are any."""
+    key = _key(fragment)
+    if excluded:
+        key += " || not " + ", ".join(sorted(w.lower() for w in excluded))
+    return key
+
+
 class RecordedPredictor(WordPredictor):
     def __init__(self, path: Path = RECORDING, max_candidates: int = 3) -> None:
         self.max_candidates = max_candidates
@@ -34,12 +42,14 @@ class RecordedPredictor(WordPredictor):
                       excluded: list[str] | None = None,
                       entities: list[str] | None = None,
                       already_served: list[str] | None = None) -> list[Candidate]:
+        answer = self.table.get(recorded_key(fragment, excluded))
         key = _key(fragment)
-        answer = self.table.get(key)
+        if answer is None:
+            answer = self.table.get(key)
         if answer is None:
             # The nearest recorded fragment this one extends, so a fragment
             # that drifted by a word still gets the answer recorded for it.
-            prefixes = [k for k in self.table if key.startswith(k)]
+            prefixes = [k for k in self.table if " || " not in k and key.startswith(k)]
             if not prefixes:
                 return []
             answer = self.table[max(prefixes, key=len)]

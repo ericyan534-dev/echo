@@ -1,0 +1,223 @@
+{
+  "voice": "macOS Samantha (synthesized speech)",
+  "clips": [
+    {
+      "id": "breakfast",
+      "title": "Breakfast",
+      "cue": "A pause in the middle of a sentence",
+      "context": [
+        "What did you have for breakfast this morning?"
+      ],
+      "audio": "/replay/breakfast.flac",
+      "duration_ms": 4538,
+      "words": [
+        {
+          "text": "I",
+          "start_ms": 400,
+          "end_ms": 574
+        },
+        {
+          "text": "made",
+          "start_ms": 593,
+          "end_ms": 883
+        },
+        {
+          "text": "some",
+          "start_ms": 916,
+          "end_ms": 1206
+        },
+        {
+          "text": "toast",
+          "start_ms": 1238,
+          "end_ms": 1412
+        },
+        {
+          "text": "in",
+          "start_ms": 1431,
+          "end_ms": 1605
+        },
+        {
+          "text": "the",
+          "start_ms": 1625,
+          "end_ms": 1799
+        }
+      ],
+      "transcript": "I made some toast in the"
+    },
+    {
+      "id": "holiday",
+      "title": "A trip",
+      "cue": "An um that the transcript never shows",
+      "context": [
+        "You said you are going to Japan next month. Where exactly?"
+      ],
+      "audio": "/replay/holiday.flac",
+      "duration_ms": 5687,
+      "words": [
+        {
+          "text": "We",
+          "start_ms": 400,
+          "end_ms": 594
+        },
+        {
+          "text": "are",
+          "start_ms": 616,
+          "end_ms": 939
+        },
+        {
+          "text": "flying",
+          "start_ms": 975,
+          "end_ms": 1169
+        },
+        {
+          "text": "into",
+          "start_ms": 1191,
+          "end_ms": 1514
+        },
+        {
+          "text": "the",
+          "start_ms": 1550,
+          "end_ms": 1744
+        },
+        {
+          "text": "biggest",
+          "start_ms": 1766,
+          "end_ms": 2089
+        },
+        {
+          "text": "city",
+          "start_ms": 2125,
+          "end_ms": 2449
+        },
+        {
+          "text": "it's",
+          "start_ms": 2485,
+          "end_ms": 2679
+        }
+      ],
+      "transcript": "We are flying into the biggest city it's"
+    },
+    {
+      "id": "plumber",
+      "title": "The leak",
+      "cue": "Describing the word instead of saying it",
+      "context": [
+        "Did you sort out the leak under the sink?"
+      ],
+      "audio": "/replay/plumber.flac",
+      "duration_ms": 6181,
+      "words": [
+        {
+          "text": "I",
+          "start_ms": 400,
+          "end_ms": 610
+        },
+        {
+          "text": "need",
+          "start_ms": 633,
+          "end_ms": 843
+        },
+        {
+          "text": "to",
+          "start_ms": 866,
+          "end_ms": 1075
+        },
+        {
+          "text": "call",
+          "start_ms": 1099,
+          "end_ms": 1308
+        },
+        {
+          "text": "the",
+          "start_ms": 1332,
+          "end_ms": 1541
+        },
+        {
+          "text": "man",
+          "start_ms": 1565,
+          "end_ms": 1774
+        },
+        {
+          "text": "who",
+          "start_ms": 1798,
+          "end_ms": 2007
+        },
+        {
+          "text": "fixes",
+          "start_ms": 2030,
+          "end_ms": 2380
+        },
+        {
+          "text": "pipes",
+          "start_ms": 2419,
+          "end_ms": 2768
+        },
+        {
+          "text": "what's",
+          "start_ms": 2807,
+          "end_ms": 3016
+        },
+        {
+          "text": "it",
+          "start_ms": 3040,
+          "end_ms": 3249
+        },
+        {
+          "text": "called",
+          "start_ms": 3273,
+          "end_ms": 3622
+        }
+      ],
+      "transcript": "I need to call the man who fixes pipes what's it called"
+    },
+    {
+      "id": "daughter",
+      "title": "Family",
+      "cue": "A name mentioned earlier in the conversation",
+      "context": [
+        "My daughter Priya moved to Boston last spring.",
+        "Are you going anywhere for the holidays?"
+      ],
+      "audio": "/replay/daughter.flac",
+      "duration_ms": 5076,
+      "words": [
+        {
+          "text": "I",
+          "start_ms": 400,
+          "end_ms": 596
+        },
+        {
+          "text": "am",
+          "start_ms": 617,
+          "end_ms": 813
+        },
+        {
+          "text": "going",
+          "start_ms": 835,
+          "end_ms": 1030
+        },
+        {
+          "text": "to",
+          "start_ms": 1052,
+          "end_ms": 1248
+        },
+        {
+          "text": "visit",
+          "start_ms": 1269,
+          "end_ms": 1595
+        },
+        {
+          "text": "Priya",
+          "start_ms": 1631,
+          "end_ms": 1827
+        },
+        {
+          "text": "in",
+          "start_ms": 1849,
+          "end_ms": 2044
+        }
+      ],
+      "transcript": "I am going to visit Priya in"
+    }
+  ]
+}
