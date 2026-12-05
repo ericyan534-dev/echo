@@ -156,6 +156,9 @@ class Settings:
     # the first content word and then every prefetch_every words.
     prefetch_mode: str = "pause"
     prefetch_pause_ms: int = 700
+    # --- server transcription for browsers without speech recognition ---
+    stt_model: str = "gemini-3.5-flash-lite"
+    session_audio_s: float = 300.0        # seconds of speech one session may send
 
 
 def _stutter_backend() -> str:
@@ -303,6 +306,8 @@ def get_settings() -> Settings:
         hardware_extras=_flag("ECHO_HARDWARE"),
         prefetch_mode=_prefetch_mode(),
         prefetch_pause_ms=int(os.getenv("PREFETCH_PAUSE_MS", "700")),
+        stt_model=os.getenv("STT_MODEL", "gemini-3.5-flash-lite"),
+        session_audio_s=float(os.getenv("SESSION_AUDIO_S", "300")),
     )
 
 

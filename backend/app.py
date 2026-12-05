@@ -38,6 +38,7 @@ from .registry import LiveSession, Registry
 from .schemas import AcousticEvent, SilenceTick, TurnEnd, Word
 from .security import TokenBucket, client_address, secret_matches, verify_token
 from .session import make_predictor
+from .stt.segments import GeminiSegmentTranscriber, words_from_text
 
 log = logging.getLogger("echo")
 
@@ -52,7 +53,9 @@ MAX_WORD_CHARS = 48
 MAX_CONTEXT_LINES = 12
 MAX_CONTEXT_CHARS = 200
 MAX_AUDIO_FRAME = 16_000              # bytes: half a second of PCM16 @ 16 kHz
-MSG_RATE, MSG_BURST = 40.0, 120.0     # JSON messages per second per socket
+MSG_RATE, MSG_BURST = 40.0, 120.0     # messages per second per socket
+MAX_SEGMENT_BYTES = 8 * 32_000        # eight seconds of PCM16 @ 16 kHz
+MAX_HINTS, MAX_HINT_CHARS = 50, 40
 AUDIO_RATE, AUDIO_BURST = 30.0, 60.0  # audio frames per second per socket
 ACOUSTIC_KINDS = ("filler", "prolongation")
 
@@ -117,6 +120,10 @@ def create_app() -> FastAPI:
     replay_predictor = RecordedPredictor(max_candidates=settings.max_candidates)
     registry = Registry(settings, live_predictor, replay_predictor)
     acoustic_ok = _acoustic_available()
+    transcriber = _make_transcriber(settings)
+    log.info("Echo %s: predictor %s (%s), transcription %s", __version__,
+             settings.predictor_provider, _model_name(settings),
+             settings.stt_model if transcriber else "off")
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
@@ -134,6 +141,7 @@ def create_app() -> FastAPI:
     app = FastAPI(title="Echo", version=__version__, lifespan=lifespan)
     app.state.registry = registry
     app.state.settings = settings
+    app.state.transcriber = transcriber
 
     def edge_ok(headers) -> bool:
         return not settings.edge_secret or secret_matches(
@@ -160,8 +168,7 @@ def create_app() -> FastAPI:
             "live": state == "ready",
             "live_state": state,
             "replay": True,
-            "provider": settings.predictor_provider,
-            "model": _model_name(settings),
+            "transcription": app.state.transcriber is not None,
             "acoustic": "browser" + ("+server" if acoustic_ok else ""),
             "active_sessions": registry.active_count(),
         }
@@ -248,10 +255,17 @@ def create_app() -> FastAPI:
         guard = asyncio.create_task(watchdog(websocket, live))
         try:
             while True:
-                raw = await websocket.receive_text()
+                frame = await websocket.receive()
+                if frame.get("type") == "websocket.disconnect":
+                    break
                 if not bucket.take():
                     await websocket.close(code=CLOSE_RATE)
                     break
+                data = frame.get("bytes")
+                if data is not None:
+                    await _handle_segment(websocket, live, data)
+                    continue
+                raw = frame.get("text") or ""
                 if len(raw) > MAX_MESSAGE_CHARS:
                     continue
                 try:
@@ -297,7 +311,27 @@ def create_app() -> FastAPI:
             ))
             return True
         if kind == "silence":
-            await pipeline.handle(SilenceTick(at_ms=sess.ui_to_session(int(msg.get("at_ms", 0)))))
+            speech_end = msg.get("speech_end_ms")
+            await pipeline.handle(SilenceTick(
+                at_ms=sess.ui_to_session(int(msg.get("at_ms", 0))),
+                speech_end_ms=(sess.ui_to_session(int(speech_end))
+                               if isinstance(speech_end, (int, float)) else None)))
+            return False
+        if kind == "hints":
+            words = msg.get("words", [])
+            if isinstance(words, list):
+                clean = [str(w).strip()[:MAX_HINT_CHARS] for w in words[:MAX_HINTS]]
+                pipeline.user_hints = [w for w in clean if w]
+            return False
+        if kind == "tuning":
+            pause = msg.get("pause_ms")
+            if isinstance(pause, (int, float)):
+                pipeline.detector.pause_ms = int(min(max(pause, 800), 4000))
+            return False
+        if kind == "segment":
+            # The header for the next binary frame: where the speech started
+            # on the page clock.
+            live.segment_start = int(msg.get("start_ms", 0))
             return False
         if kind == "turn_end":
             await pipeline.handle(TurnEnd())
@@ -346,6 +380,40 @@ def create_app() -> FastAPI:
             await websocket.send_json({"type": "pong"})
             return True
         return False
+
+    async def _handle_segment(websocket: WebSocket, live: LiveSession, pcm: bytes) -> None:
+        """One stretch of speech from a browser without speech recognition."""
+        start = live.segment_start
+        live.segment_start = None
+        if (start is None or not pcm or len(pcm) > MAX_SEGMENT_BYTES
+                or live.mode != "live" or app.state.transcriber is None):
+            return
+        seconds = len(pcm) / 32000
+        if live.audio_seconds + seconds > settings.session_audio_s:
+            await websocket.send_json({"type": "transcript_limit"})
+            return
+        if registry.live_state() != "ready" or not registry.budget.take():
+            await websocket.send_json({"type": "budget_exhausted"})
+            return
+        live.audio_seconds += seconds
+        live.touch()
+        async with live.segment_lock:   # words arrive in the order they were spoken
+            try:
+                text = await asyncio.wait_for(
+                    app.state.transcriber.transcribe(pcm, live.session.pipeline.user_hints),
+                    timeout=8.0)
+            except Exception as exc:  # noqa: BLE001 - a lost segment never kills the socket
+                log.warning("transcription failed (%s)", type(exc).__name__)
+                await websocket.send_json({"type": "transcript", "words": [], "ok": False})
+                return
+            sess = live.session
+            words = words_from_text(text, start, int(seconds * 1000))
+            await websocket.send_json({"type": "transcript", "ok": True,
+                                       "words": [w.text for w in words]})
+            for w in words:
+                end = sess.ui_to_session(w.end_ms)
+                await sess.pipeline.handle(Word(text=w.text, start_ms=end - (w.end_ms - w.start_ms),
+                                                end_ms=end))
 
     @app.websocket("/ws/audio")
     async def ws_audio(websocket: WebSocket):
@@ -404,6 +472,17 @@ class _SinglePageFiles(StaticFiles):
                     or path.startswith(("api/", "ws"))):
                 raise
             return await super().get_response("index.html", scope)
+
+
+def _make_transcriber(s: Settings):
+    """Server transcription needs a Gemini key; without one the page offers typing."""
+    if not s.gemini_api_key:
+        return None
+    try:
+        return GeminiSegmentTranscriber(s.gemini_api_key, s.stt_model)
+    except Exception as exc:  # noqa: BLE001 - the SDK is part of requirements.txt
+        log.warning("transcription unavailable (%s)", type(exc).__name__)
+        return None
 
 
 def _model_name(s: Settings) -> str:

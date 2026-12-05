@@ -113,6 +113,8 @@ class EchoPipeline:
         # outcome) with outcome "yes", "no" or "heard". Lives and dies with
         # the session; it shapes later predictions through the conversation.
         self.feedback: list[tuple[str, str]] = []
+        # The visitor's "My words", sent by the page; hints only, never stored.
+        self.user_hints: list[str] = []
 
     async def run(self, stream: AsyncIterator) -> None:
         async for item in stream:
@@ -302,10 +304,16 @@ class EchoPipeline:
         call site byte-identical when the feature is off/inactive -- the
         same backward-compatible-extension approach `excluded` uses. Shared
         by both the live predict path and the shadow prefetch path so the
-        prefetch cache benefits from the same hint the live call would get."""
-        if not self.entity_memory:
-            return {}
-        entities = self._entity_tracker.out_of_window(self.conversation.turns, self.context_turns)
+        prefetch cache benefits from the same hint the live call would get.
+
+        The visitor's own "My words" (user_hints) are always included: they
+        are names and things the speaker told Echo about, so they belong in
+        every request the same way an earlier mention does."""
+        entities = (self._entity_tracker.out_of_window(self.conversation.turns, self.context_turns)
+                    if self.entity_memory else [])
+        for hint in self.user_hints:
+            if hint.lower() not in {e.lower() for e in entities}:
+                entities.append(hint)
         # Never hint a word the speaker rejected this stall: an entity line
         # saying "mentioned earlier: X" alongside "do NOT suggest: X" is a
         # contradictory prompt, and for the mock/lookup paths the raw entity

@@ -8,6 +8,7 @@ spent session ids, which lets a token be used once.
 """
 from __future__ import annotations
 
+import asyncio
 import secrets
 import time
 from dataclasses import dataclass, field
@@ -30,6 +31,9 @@ class LiveSession:
     started: float = field(default_factory=time.monotonic)
     last_input: float = field(default_factory=time.monotonic)
     audio: Any = None                  # the paired /ws/audio socket, if any
+    segment_start: int | None = None   # page-clock start of the next speech segment
+    audio_seconds: float = 0.0         # speech sent for server transcription
+    segment_lock: asyncio.Lock = field(default_factory=asyncio.Lock)
 
     def touch(self) -> None:
         self.last_input = time.monotonic()
