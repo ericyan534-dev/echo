@@ -23,7 +23,7 @@ export function Home({ settings, onListen }: { settings: Settings; onListen(): v
               class="btn btn-primary btn-big"
               onClick={() => {
                 setAutoplay((n) => n + 1);
-                document.getElementById("board-title")?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+                document.getElementById("board-title")?.scrollIntoView({ behavior: "smooth", block: "start" });
               }}
             >
               <Play /> <span>Watch it work</span>

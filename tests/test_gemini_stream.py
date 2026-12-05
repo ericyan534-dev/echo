@@ -9,7 +9,6 @@ from __future__ import annotations
 import asyncio
 from types import SimpleNamespace
 
-import pytest
 
 from backend.config import Settings, get_settings
 from backend.predictor import get_predictor
@@ -93,8 +92,6 @@ def test_stream_with_no_text_chunks_degrades_to_empty():
 
 
 def test_constructor_default_is_off():
-    p = object.__new__(GeminiPredictor)
-    GeminiPredictor.__init__.__defaults__  # exists
     import inspect
     sig = inspect.signature(GeminiPredictor.__init__)
     assert sig.parameters["stream"].default is False

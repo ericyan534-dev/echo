@@ -1,0 +1,3 @@
+# The other word predictors: Claude, DeepSeek and a local llama.cpp server.
+anthropic==2.17.0
+aiohttp==3.14.5

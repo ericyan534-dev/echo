@@ -382,7 +382,8 @@ class _SinglePageFiles(StaticFiles):
         try:
             return await super().get_response(path, scope)
         except StarletteHTTPException as exc:
-            if exc.status_code != 404 or "." in path.rsplit("/", 1)[-1]:
+            if (exc.status_code != 404 or "." in path.rsplit("/", 1)[-1]
+                    or path.startswith(("api/", "ws"))):
                 raise
             return await super().get_response("index.html", scope)
 

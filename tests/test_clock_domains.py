@@ -17,7 +17,6 @@ The UI still mirrored the acoustic detection, so it LOOKED detected.
 """
 from __future__ import annotations
 
-import asyncio
 
 from backend.schemas import AcousticEvent, SilenceTick, Word
 from backend.stall_detector import StallDetector

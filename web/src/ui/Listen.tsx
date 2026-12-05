@@ -200,11 +200,12 @@ export function Listen({ settings, onSettings, onHome }: {
           </p>
           <p>
             Echo listens for “um”, “uh” and held sounds with a small model that runs on this computer. Only what it
-            notices leaves the computer, never the sound.
+            notices leaves the computer.
           </p>
           <p>
-            To suggest a word, Echo's server sends the last few sentences of text to Google's Gemini model. Echo stores
-            nothing: the conversation is deleted when you close the page, and a session lasts at most ten minutes.
+            To suggest a word, Echo's server sends the last few sentences of text to Google's Gemini model. The
+            conversation lasts only as long as the session: it is deleted when you close the page, and a session lasts
+            at most ten minutes.
           </p>
         </div>
         {notice ? (

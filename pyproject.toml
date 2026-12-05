@@ -1,0 +1,37 @@
+[project]
+name = "echo-word-finding"
+version = "1.0.0"
+description = "A word-finding aid built for aphasia: notices a stalled word and suggests it."
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.11"
+authors = [{ name = "Liqian (Eric) Yan" }]
+dependencies = [
+  "fastapi>=0.165,<1",
+  "starlette>=1.10,<2",
+  "uvicorn[standard]>=0.55",
+  "google-genai>=3.7,<4",
+  "python-dotenv>=1.2",
+]
+
+[project.optional-dependencies]
+acoustic = ["torch>=2.6", "torchaudio>=2.6", "numpy>=2.0", "silero-vad>=6.0"]
+providers = ["anthropic>=2.0", "aiohttp>=3.10"]
+dev = ["pytest>=9", "httpx>=0.28", "websockets>=15", "soundfile>=0.13",
+       "onnx>=1.20", "onnxruntime>=1.22", "onnxscript>=0.5", "ruff>=0.15"]
+
+[build-system]
+requires = ["setuptools>=75"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+include = ["backend*", "extras*"]
+
+[tool.ruff]
+line-length = 110
+target-version = "py311"
+extend-exclude = ["eval", "scripts/train_*.py", "extras/hardware/*.py", "web"]
+
+[tool.ruff.lint]
+select = ["E", "F", "B"]
+ignore = ["E501", "B008", "B905", "E402", "E741"]

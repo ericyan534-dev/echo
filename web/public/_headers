@@ -1,0 +1,21 @@
+# Echo's static files. The app loads only from its own origin; onnxruntime needs wasm-unsafe-eval.
+/*
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; font-src 'self'; connect-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'
+  Strict-Transport-Security: max-age=31536000
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: no-referrer
+  Permissions-Policy: camera=(), geolocation=(), microphone=(self)
+  Cross-Origin-Opener-Policy: same-origin
+  Cache-Control: public, max-age=0, must-revalidate
+
+# Build tools emit hashed file names under /assets/, which never change.
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable
+
+# Models and the runtime change only with a release, so they cache for a week.
+/models/*
+  Cache-Control: public, max-age=604800
+/replay/*
+  Cache-Control: public, max-age=86400
+/ort/*
+  Cache-Control: public, max-age=604800
