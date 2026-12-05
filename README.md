@@ -62,7 +62,7 @@ The last row is the one I'm working on: in conversation the stalled sentence oft
 
 ## Run it yourself
 
-You need Python 3.11 or newer and Node 22.
+You need Python 3 (I use 3.13) and Node 22.
 
 ```sh
 git clone https://github.com/ericyan534-dev/echo && cd echo
