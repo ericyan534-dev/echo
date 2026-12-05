@@ -42,6 +42,9 @@ jobs:
           cache-dependency-path: web/package-lock.json
       - run: sudo apt-get update && sudo apt-get install -y ffmpeg
       - run: npm ci
+        env:
+          # The tests run onnxruntime-node on the CPU; skip its CUDA download.
+          ONNXRUNTIME_NODE_INSTALL: skip
       - name: Typecheck and build
         run: npm run build
       - name: Tests (the acoustic engine against the Python fixtures)
