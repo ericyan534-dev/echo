@@ -369,8 +369,22 @@ def create_app() -> FastAPI:
     if CONSOLE_DIR.is_dir():
         app.mount("/console", StaticFiles(directory=str(CONSOLE_DIR), html=True), name="console")
     if WEB_DIR.is_dir():
-        app.mount("/", StaticFiles(directory=str(WEB_DIR), html=True), name="web")
+        app.mount("/", _SinglePageFiles(directory=str(WEB_DIR), html=True), name="web")
     return app
+
+
+class _SinglePageFiles(StaticFiles):
+    """The built page: unknown paths such as /listen get index.html."""
+
+    async def get_response(self, path: str, scope):
+        from starlette.exceptions import HTTPException as StarletteHTTPException
+
+        try:
+            return await super().get_response(path, scope)
+        except StarletteHTTPException as exc:
+            if exc.status_code != 404 or "." in path.rsplit("/", 1)[-1]:
+                raise
+            return await super().get_response("index.html", scope)
 
 
 def _model_name(s: Settings) -> str:

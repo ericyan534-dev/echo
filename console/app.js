@@ -35,9 +35,27 @@ let ws, wsAudio;
 let contextSent = false;  // send context only on the first open; reset by explicit user action
 let pingInterval = null;  // track ping interval so it can be cleared on reconnect
 
-function connect() {
+// Each connection is its own session on the server: POST /api/session
+// issues a signed token, and both sockets present it, which is what pairs
+// this page's audio socket with its own transcript socket.
+let sessionToken = "";
+async function newSessionToken() {
+  try {
+    const r = await fetch("/api/session", {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ mode: "live" }),
+    });
+    const body = await r.json();
+    return body.state === "ready" ? body.token : "";
+  } catch (_) { return ""; }
+}
+
+async function connect() {
   const proto = location.protocol === "https:" ? "wss" : "ws";
-  ws = new WebSocket(`${proto}://${location.host}/ws`);
+  sessionToken = await newSessionToken();
+  if (!sessionToken) { setChip(wsChip, "no session available", "warn"); setTimeout(connect, 5000); return; }
+  contextSent = false;
+  ws = new WebSocket(`${proto}://${location.host}/ws?token=${encodeURIComponent(sessionToken)}`);
   ws.onopen = () => {
     setChip(wsChip, "connected", "ok");
     window.EchoConsole?.onSocket("open");
@@ -63,9 +81,10 @@ function connect() {
 
 function connectAudio() {
   const proto = location.protocol === "https:" ? "wss" : "ws";
-  wsAudio = new WebSocket(`${proto}://${location.host}/ws/audio`);
+  wsAudio = new WebSocket(`${proto}://${location.host}/ws/audio?token=${encodeURIComponent(sessionToken)}`);
   wsAudio.binaryType = "arraybuffer";
-  wsAudio.onclose = () => { if (listening) setTimeout(connectAudio, 800); };
+  // 4501: this server runs acoustic detection in the browser only.
+  wsAudio.onclose = (e) => { if (listening && e.code !== 4501) setTimeout(connectAudio, 800); };
 }
 
 const send = (obj) => { if (ws && ws.readyState === 1) ws.send(JSON.stringify(obj)); };
@@ -352,7 +371,7 @@ async function startAudioChannel() {
     });
     window.EchoConsole?.onSource(vuStream.getAudioTracks()[0], cons);
     audioCtx = new AudioContext({ sampleRate: 16000 });
-    await audioCtx.audioWorklet.addModule("/pcm-worklet.js");
+    await audioCtx.audioWorklet.addModule("/console/pcm-worklet.js");
     const src = audioCtx.createMediaStreamSource(vuStream);
 
     // VU meter

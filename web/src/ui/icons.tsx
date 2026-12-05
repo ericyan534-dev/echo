@@ -1,0 +1,60 @@
+/** Line icons drawn for Echo, always shown beside a word. */
+import type { JSX } from "preact";
+
+type P = { size?: number };
+
+const base = (size: number, children: JSX.Element | JSX.Element[]) => (
+  <svg
+    width={size}
+    height={size}
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    stroke-width="2.2"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+    aria-hidden="true"
+    focusable="false"
+  >
+    {children}
+  </svg>
+);
+
+export const Speaker = ({ size = 24 }: P) =>
+  base(size, [
+    <path key="a" d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" />,
+    <path key="b" d="M15.5 9a4 4 0 0 1 0 6" />,
+    <path key="c" d="M18 6.5a7.5 7.5 0 0 1 0 11" />,
+  ]);
+
+export const Check = ({ size = 24 }: P) => base(size, <path d="M4.5 12.5l5 5 10-11" />);
+
+export const Cross = ({ size = 24 }: P) => base(size, [<path key="a" d="M6 6l12 12" />, <path key="b" d="M18 6L6 18" />]);
+
+export const Play = ({ size = 24 }: P) => base(size, <path d="M7 4.8v14.4L19 12z" fill="currentColor" stroke="none" />);
+
+export const Pause = ({ size = 24 }: P) =>
+  base(size, [<path key="a" d="M8 5v14" />, <path key="b" d="M16 5v14" />]);
+
+export const Stop = ({ size = 24 }: P) => base(size, <rect x="6" y="6" width="12" height="12" rx="2" />);
+
+export const Mic = ({ size = 24 }: P) =>
+  base(size, [
+    <rect key="a" x="9" y="3" width="6" height="11" rx="3" />,
+    <path key="b" d="M5.5 11a6.5 6.5 0 0 0 13 0" />,
+    <path key="c" d="M12 17.5V21" />,
+  ]);
+
+export const Gear = ({ size = 24 }: P) =>
+  base(size, [
+    <circle key="a" cx="12" cy="12" r="3" />,
+    <path
+      key="b"
+      d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"
+    />,
+  ]);
+
+export const Back = ({ size = 24 }: P) => base(size, <path d="M15 5l-7 7 7 7" />);
+
+export const Again = ({ size = 24 }: P) =>
+  base(size, [<path key="a" d="M4 12a8 8 0 1 0 2.4-5.7" />, <path key="b" d="M4 4v5h5" />]);
