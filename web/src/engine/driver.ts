@@ -3,6 +3,7 @@ import type { ClientMsg } from "./protocol";
 
 export interface Sender {
   send(msg: ClientMsg): void;
+  sendBinary?(data: Int16Array): void;
 }
 
 /**
@@ -36,10 +37,16 @@ export class Driver {
 
   /** Call every 250 ms. Sends a silence tick while a sentence is open, and
    * closes the sentence after 2.5 s of quiet (4 s after a suggestion, so
-   * there is time to read the card and finish). */
-  tick(nowMs: number): void {
+   * there is time to read the card and finish). `speechEndMs` is when the
+   * voice detector last heard the speaker, when it is known. */
+  tick(nowMs: number, speechEndMs?: number | null): void {
     if (!this.turnOpen) return;
-    this.out.send({ type: "silence", at_ms: Math.round(nowMs) });
+    const msg: ClientMsg =
+      speechEndMs != null
+        ? { type: "silence", at_ms: Math.round(nowMs), speech_end_ms: Math.round(speechEndMs) }
+        : { type: "silence", at_ms: Math.round(nowMs) };
+    this.out.send(msg);
+    if (speechEndMs != null && speechEndMs > this.lastWordEnd) this.lastWordEnd = speechEndMs;
     const windowMs = nowMs - this.lastSuggestionAt < 6000 ? 4000 : 2500;
     if (nowMs - this.lastWordEnd > windowMs) this.endTurn();
   }
@@ -67,6 +74,27 @@ export class Driver {
   accept(word: string): void {
     this.out.send({ type: "accept", word });
     this.turnOpen = false;
+  }
+
+  /** Words the server transcribed itself: it already has them, so only the
+   * sentence clock moves. */
+  serverWords(endMs: number): void {
+    this.lastWordEnd = Math.max(this.lastWordEnd, endMs);
+    this.turnOpen = true;
+  }
+
+  /** A stretch of speech for server transcription: a header, then the audio. */
+  segment(startMs: number, pcm: Int16Array): void {
+    this.out.send({ type: "segment", start_ms: Math.round(startMs) });
+    this.out.sendBinary?.(pcm);
+  }
+
+  hints(words: string[]): void {
+    this.out.send({ type: "hints", words });
+  }
+
+  tuning(pauseMs: number): void {
+    this.out.send({ type: "tuning", pause_ms: pauseMs });
   }
 
   heard(word: string): void {

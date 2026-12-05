@@ -8,14 +8,14 @@ const voice = new SpokenOutput();
 
 export interface Outcome {
   word: string;
-  found: boolean;
+  outcome: "found" | "no" | "none";
   sentence: string;
 }
 
 /** Card state plus the actions every screen shares. Each action also tells
  * the server, so the visitor's own session knows what was said about it. */
 export function useCards(opts: {
-  speakAutomatically: boolean;
+  hint: "first-sound" | "word" | "spoken";
   voiceRate: number;
   now(): number;
   onOutcome?(o: Outcome): void;
@@ -38,14 +38,14 @@ export function useCards(opts: {
       update(next);
       const after = next.current;
       if (after?.status === "no" && before?.status !== "no") {
-        opts.onOutcome?.({ word: before?.word ?? after.word, found: false, sentence: after.fragment });
+        opts.onOutcome?.({ word: before?.word ?? after.word, outcome: "none", sentence: after.fragment });
       }
       if (after && after !== before && (!before || after.id !== before.id || after.word !== before.word)) {
         driver.current?.suggestionShown(opts.now());
-        if (opts.speakAutomatically && after.status === "open") voice.present(after.word);
+        if (opts.hint === "spoken" && after.status === "open") voice.present(after.word);
       }
     },
-    [opts.speakAutomatically, opts.now, opts.onOutcome],
+    [opts.hint, opts.now, opts.onOutcome],
   );
 
   const confirm = (next: CardState) => {
@@ -53,7 +53,7 @@ export function useCards(opts: {
     const card = next.current;
     if (!card) return;
     driver.current?.accept(card.word);
-    opts.onOutcome?.({ word: card.word, found: true, sentence: card.fragment });
+    opts.onOutcome?.({ word: card.word, outcome: "found", sentence: card.fragment });
   };
 
   return {
@@ -69,9 +69,13 @@ export function useCards(opts: {
     yes: () => confirm(sayYes(ref.current)),
     choose: (w: string) => confirm(choose(ref.current, w)),
     no: () => {
+      const said = ref.current.current;
       const { state, rejected } = sayNo(ref.current);
       update(state);
-      if (rejected.length) driver.current?.reject(rejected);
+      if (rejected.length) {
+        driver.current?.reject(rejected);
+        if (said) opts.onOutcome?.({ word: said.word, outcome: "no", sentence: said.fragment });
+      }
     },
     dismiss: () => update(dismiss(ref.current)),
   };

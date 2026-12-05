@@ -1,7 +1,10 @@
+import { Segmenter } from "./segmenter";
+
 /**
  * The Transcriber seam: anything that turns the speaker's voice into timed
- * words. Today the only live one is the browser's own speech recognition
- * (Chrome and Edge on a computer); a replay uses the clip's script.
+ * words. Chrome and Edge on a computer use the browser's own speech
+ * recognition (WebSpeechTranscriber); every other browser sends speech to the
+ * server (ServerTranscriber); a replay uses the clip's script.
  */
 
 export interface TranscriberEvents {
@@ -114,5 +117,45 @@ export class WebSpeechTranscriber implements Transcriber {
       /* already stopped */
     }
     this.rec = null;
+  }
+}
+
+/**
+ * Server transcription, for every browser without built-in speech
+ * recognition. The on-device voice detector finds the stretches of speech;
+ * each goes to the visitor's session, where the server turns it into words
+ * (fillers kept) and feeds them to the detector itself. The page only shows
+ * them and keeps the sentence clock.
+ */
+export class ServerTranscriber implements Transcriber {
+  private events: TranscriberEvents | null = null;
+  private readonly segmenter: Segmenter;
+
+  constructor(private readonly sendSegment: (startMs: number, pcm: Int16Array) => void) {
+    this.segmenter = new Segmenter((s) => this.sendSegment(s.startMs, s.pcm));
+  }
+
+  start(_now: () => number, events: TranscriberEvents): void {
+    this.events = events;
+  }
+
+  stop(): void {
+    this.segmenter.flush();
+    this.events = null;
+  }
+
+  /** One 100 ms frame with the voice detector's verdict on it. */
+  feed(frame: Float32Array, speechProb: number, endMs: number): void {
+    if (this.events) this.segmenter.push(frame, speechProb, endMs);
+  }
+
+  /** When the speaker was last heard, for the pause trigger. */
+  get lastSpeechMs(): number | null {
+    return this.segmenter.lastSpeechMs;
+  }
+
+  /** The server's words for a segment. */
+  receive(words: string[], endMs: number): void {
+    words.forEach((w) => this.events?.onWord(w, endMs, endMs));
   }
 }

@@ -1,12 +1,10 @@
 import { useState } from "preact/hooks";
-import { liveListeningSupported } from "../engine/transcriber";
-import { Keyboard, Mic, Play } from "./icons";
+import { Mic, Play } from "./icons";
 import { ReplayBoard } from "./ReplayBoard";
 import type { Settings } from "./settings";
 
-export function Home({ settings, onListen }: { settings: Settings; onListen(): void }) {
+export function Home({ settings, onListen, onHow }: { settings: Settings; onListen(): void; onHow(): void }) {
   const [autoplay, setAutoplay] = useState(0);
-  const live = liveListeningSupported();
   return (
     <main id="main">
       <div class="hero page-wide">
@@ -39,13 +37,11 @@ export function Home({ settings, onListen }: { settings: Settings; onListen(): v
                 onListen();
               }}
             >
-              {live ? <Mic /> : <Keyboard />} <span>{live ? "Try it with my voice" : "Try it by typing"}</span>
+              <Mic /> <span>Try it with my voice</span>
             </a>
           </div>
           <p class="fine">
-            {live
-              ? "The examples play in any browser. Trying it with your voice uses the microphone, in Chrome or Edge on a computer; typing works everywhere."
-              : "The examples play in this browser, and you can try Echo by typing. Speaking to it needs Chrome or Edge on a computer for now."}
+            The examples play in any browser. Trying it with your voice uses the microphone, and typing works too.
           </p>
         </div>
         <ReplayBoard settings={settings} autoplay={autoplay} />
@@ -69,7 +65,17 @@ export function Home({ settings, onListen }: { settings: Settings; onListen(): v
         </dl>
         <p class="band-note">
           Then a language model reads the sentence so far and the conversation before it, and offers up to three words.
-          Names you mentioned earlier count, which is how the last example finds Boston.
+          Names you mentioned earlier count, which is how the last example finds Boston.{" "}
+          <a
+            href="/how"
+            onClick={(e) => {
+              e.preventDefault();
+              onHow();
+            }}
+          >
+            More about how Echo works
+          </a>
+          .
         </p>
       </section>
     </main>

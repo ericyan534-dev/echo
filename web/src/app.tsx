@@ -1,18 +1,29 @@
+import type { JSX } from "preact";
 import { useEffect, useState } from "preact/hooks";
-import { Gear } from "./ui/icons";
 import { History } from "./ui/History";
+import { HowItWorks } from "./ui/HowItWorks";
+import { Book, Clock, Gear, Info, Mic } from "./ui/icons";
 import { Home } from "./ui/Home";
 import { Listen } from "./ui/Listen";
-import { useSettings, type Settings } from "./ui/settings";
+import { MyWords } from "./ui/MyWords";
+import { SettingsPage } from "./ui/SettingsPage";
+import { useSettings } from "./ui/settings";
 
-type Route = "/" | "/listen" | "/history";
-const routeOf = (path: string): Route =>
-  path.startsWith("/listen") ? "/listen" : path.startsWith("/history") ? "/history" : "/";
+export type Route = "/" | "/listen" | "/words" | "/history" | "/settings" | "/how";
+const ROUTES: Route[] = ["/listen", "/words", "/history", "/settings", "/how"];
+const routeOf = (path: string): Route => ROUTES.find((r) => path.startsWith(r)) ?? "/";
+
+const NAV: { route: Route; label: string; icon: (p: { size?: number }) => JSX.Element }[] = [
+  { route: "/listen", label: "Listen", icon: Mic },
+  { route: "/words", label: "My words", icon: Book },
+  { route: "/history", label: "History", icon: Clock },
+  { route: "/settings", label: "Settings", icon: Gear },
+  { route: "/how", label: "How it works", icon: Info },
+];
 
 export function App() {
   const [route, setRoute] = useState<Route>(routeOf(location.pathname));
   const [settings, patch] = useSettings();
-  const [open, setOpen] = useState(false);
 
   useEffect(() => {
     const onPop = () => setRoute(routeOf(location.pathname));
@@ -36,6 +47,7 @@ export function App() {
         <a
           class="wordmark"
           href="/"
+          aria-current={route === "/" ? "page" : undefined}
           onClick={(e) => {
             e.preventDefault();
             go("/");
@@ -46,36 +58,36 @@ export function App() {
           </span>
           Echo
         </a>
-        <nav class="top-nav" aria-label="Echo">
-        <a
-          class="btn btn-quiet btn-small"
-          href="/history"
-          aria-current={route === "/history" ? "page" : undefined}
-          onClick={(e) => {
-            e.preventDefault();
-            go("/history");
-          }}
-        >
-          <span>Words I looked for</span>
-        </a>
-        <button
-          type="button"
-          class="btn btn-quiet btn-small"
-          aria-expanded={open}
-          aria-controls="settings"
-          onClick={() => setOpen(!open)}
-        >
-          <Gear size={20} /> <span>Settings</span>
-        </button>
+        <nav class="app-nav" aria-label="Echo">
+          {NAV.map(({ route: r, label, icon: Icon }) => (
+            <a
+              key={r}
+              class="nav-item"
+              href={r}
+              aria-current={route === r ? "page" : undefined}
+              onClick={(e) => {
+                e.preventDefault();
+                go(r);
+              }}
+            >
+              <Icon size={22} />
+              <span>{label}</span>
+            </a>
+          ))}
         </nav>
       </header>
-      {open ? <SettingsPanel settings={settings} patch={patch} onClose={() => setOpen(false)} /> : null}
       {route === "/" ? (
-        <Home settings={settings} onListen={() => go("/listen")} />
+        <Home settings={settings} onListen={() => go("/listen")} onHow={() => go("/how")} />
       ) : route === "/listen" ? (
-        <Listen settings={settings} onSettings={patch} onHome={() => go("/")} onHistory={() => go("/history")} />
+        <Listen settings={settings} onSettings={patch} onHome={() => go("/")} onGo={go} />
+      ) : route === "/words" ? (
+        <MyWords onListen={() => go("/listen")} />
+      ) : route === "/history" ? (
+        <History settings={settings} onListen={() => go("/listen")} onErased={() => patch({})} />
+      ) : route === "/settings" ? (
+        <SettingsPage settings={settings} patch={patch} />
       ) : (
-        <History settings={settings} onHome={() => go("/")} onListen={() => go("/listen")} />
+        <HowItWorks onListen={() => go("/listen")} onHome={() => go("/")} />
       )}
       <footer class="foot page-wide">
         <p>
@@ -87,62 +99,5 @@ export function App() {
         </p>
       </footer>
     </>
-  );
-}
-
-function SettingsPanel({ settings, patch, onClose }: {
-  settings: Settings;
-  patch(p: Partial<Settings>): void;
-  onClose(): void;
-}) {
-  return (
-    <section id="settings" class="settings page-wide" aria-labelledby="settings-title">
-      <h2 id="settings-title">Settings</h2>
-      <div class="settings-grid">
-        <fieldset>
-          <legend>Colours</legend>
-          {(["system", "light", "dark"] as const).map((t) => (
-            <label key={t} class="choice">
-              <input type="radio" name="theme" checked={settings.theme === t} onChange={() => patch({ theme: t })} />
-              <span>{t === "system" ? "Match this device" : t === "light" ? "Light" : "Dark"}</span>
-            </label>
-          ))}
-        </fieldset>
-        <fieldset>
-          <legend>Buttons on the side of</legend>
-          {(["right", "left"] as const).map((h) => (
-            <label key={h} class="choice">
-              <input type="radio" name="hand" checked={settings.hand === h} onChange={() => patch({ hand: h })} />
-              <span>{h === "right" ? "My right hand" : "My left hand"}</span>
-            </label>
-          ))}
-        </fieldset>
-        <fieldset>
-          <legend>Speaking the word</legend>
-          <label class="choice">
-            <input
-              type="checkbox"
-              checked={settings.speakAutomatically}
-              onChange={(e) => patch({ speakAutomatically: (e.target as HTMLInputElement).checked })}
-            />
-            <span>Say each new word aloud</span>
-          </label>
-          <label class="field">
-            <span>Voice speed</span>
-            <select
-              value={String(settings.voiceRate)}
-              onChange={(e) => patch({ voiceRate: Number((e.target as HTMLSelectElement).value) })}
-            >
-              <option value="0.7">Slow</option>
-              <option value="0.9">Steady</option>
-              <option value="1.05">Brisk</option>
-            </select>
-          </label>
-        </fieldset>
-      </div>
-      <button type="button" class="btn btn-primary" onClick={onClose}>
-        <span>Done</span>
-      </button>
-    </section>
   );
 }

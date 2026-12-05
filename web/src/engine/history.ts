@@ -2,8 +2,9 @@
 
 export interface HistoryEntry {
   word: string;
-  /** "found": the person said yes or chose it; "none": nothing fitted. */
-  outcome: "found" | "none";
+  /** "found": the person said yes or chose it; "no": they said no to it;
+   * "none": Echo ran out of guesses. */
+  outcome: "found" | "no" | "none";
   sentence: string;
   at: number;
 }
@@ -37,4 +38,25 @@ export function clearHistory(store: Storage = localStorage): void {
   } catch {
     /* nothing to clear */
   }
+}
+
+const OUTCOME_WORDS: Record<HistoryEntry["outcome"], string> = {
+  found: "Yes, that was the word",
+  no: "No, a different word",
+  none: "Echo ran out of guesses",
+};
+export const outcomeText = (o: HistoryEntry["outcome"]): string => OUTCOME_WORDS[o];
+
+/** A CSV a therapist can open in any spreadsheet: one row per word, oldest first. */
+export function historyCsv(entries: HistoryEntry[]): string {
+  const cell = (v: string) => (/[",\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v);
+  const rows = [...entries]
+    .sort((a, b) => a.at - b.at)
+    .map((e) => [new Date(e.at).toISOString(), e.word, outcomeText(e.outcome), e.sentence].map(cell).join(","));
+  return ["time,word,outcome,sentence", ...rows].join("\n") + "\n";
+}
+
+/** Everything Echo keeps in this browser: history, My words and settings. */
+export function eraseEverything(store: Storage = localStorage): void {
+  for (const key of Object.keys(store)) if (key.startsWith("echo.")) store.removeItem(key);
 }

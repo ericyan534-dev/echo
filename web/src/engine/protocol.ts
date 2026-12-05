@@ -19,17 +19,22 @@ export type ServerMsg =
   | { type: "budget_exhausted" }
   | { type: "session_end"; reason: "time" | "idle" }
   | { type: "need_words" }
+  | { type: "transcript"; ok: boolean; words: string[] }
+  | { type: "transcript_limit" }
   | { type: "noted"; action: "accept" | "heard"; word: string }
   | { type: "pong" };
 
 export type ClientMsg =
   | { type: "word"; text: string; start_ms: number; end_ms: number }
-  | { type: "silence"; at_ms: number }
+  | { type: "silence"; at_ms: number; speech_end_ms?: number }
   | { type: "turn_end" }
   | { type: "acoustic"; kind: string; at_ms: number; confidence: number }
   | { type: "context"; lines: string[] }
   | { type: "reject"; rejected: string[] }
   | { type: "help" }
+  | { type: "hints"; words: string[] }
+  | { type: "tuning"; pause_ms: number }
+  | { type: "segment"; start_ms: number }
   | { type: "accept"; word: string }
   | { type: "heard"; word: string }
   | { type: "ping" };
@@ -45,6 +50,7 @@ export type Ending = "time" | "idle" | "budget" | "lost" | "closed";
 export interface Status {
   live: boolean;
   live_state: string;
+  transcription?: boolean;
 }
 
 export async function fetchStatus(base = ""): Promise<Status | null> {
@@ -131,6 +137,10 @@ export class Connection {
     if (this.ended) return;
     if (this.ws.readyState === WebSocket.OPEN) this.ws.send(JSON.stringify(msg));
     else if (this.ws.readyState === WebSocket.CONNECTING) this.pending.push(msg);
+  }
+
+  sendBinary(data: Int16Array): void {
+    if (!this.ended && this.ws.readyState === WebSocket.OPEN) this.ws.send(data as Int16Array<ArrayBuffer>);
   }
 
   close(): void {

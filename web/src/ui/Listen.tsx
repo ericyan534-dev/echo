@@ -3,9 +3,11 @@ import { AcousticEngine } from "../engine/acoustic";
 import { listMicrophones, startCapture, type Capture, type MicProblem } from "../engine/capture";
 import { Driver } from "../engine/driver";
 import { addHistory } from "../engine/history";
+import { hintsOf, readMyWords } from "../engine/mywords";
 import { acousticModels } from "../engine/ort";
-import { Connection, requestSession, type Ending } from "../engine/protocol";
-import { liveListeningSupported, tokenize, WebSpeechTranscriber } from "../engine/transcriber";
+import { Connection, fetchStatus, requestSession, type Ending } from "../engine/protocol";
+import { liveListeningSupported, ServerTranscriber, tokenize, WebSpeechTranscriber } from "../engine/transcriber";
+import type { Route } from "../app";
 import { Back, Keyboard, Mic, Pause, Play, Search, Stop } from "./icons";
 import type { Settings } from "./settings";
 import { useCards, type Outcome } from "./useCards";
@@ -33,25 +35,30 @@ const GUIDES: Record<Mode, { lead: string; line: string }[]> = {
   ],
 };
 
+/** Which recognizer turns speech into text in this browser. */
+type Recognizer = "browser" | "server" | "none";
+
 interface Live {
   mode: Mode;
   conn: Connection;
   driver: Driver;
-  transcriber: WebSpeechTranscriber | null;
+  transcriber: WebSpeechTranscriber | ServerTranscriber | null;
+  wake: WakeLockSentinel | null;
   capture: Capture | null;
   timer: number;
   keepalive: number;
   minutes: number;
 }
 
-export function Listen({ settings, onSettings, onHome, onHistory }: {
+export function Listen({ settings, onSettings, onHome, onGo }: {
   settings: Settings;
   onSettings(p: Partial<Settings>): void;
   onHome(): void;
-  onHistory(): void;
+  onGo(r: Route): void;
 }) {
-  const voiceOk = liveListeningSupported();
-  const [mode, setMode] = useState<Mode>(voiceOk ? "voice" : "type");
+  const [recognizer, setRecognizer] = useState<Recognizer>(liveListeningSupported() ? "browser" : "none");
+  const voiceOk = recognizer !== "none";
+  const [mode, setMode] = useState<Mode>("voice");
   const [phase, setPhase] = useState<Phase>("explain");
   const [notice, setNotice] = useState("");
   const [said, setSaid] = useState<string[]>([]);
@@ -67,8 +74,8 @@ export function Listen({ settings, onSettings, onHome, onHistory }: {
   const t0 = useRef(0);
   const now = () => performance.now() - t0.current;
   const record = (o: Outcome) => {
-    addHistory({ word: o.word, outcome: o.found ? "found" : "none", sentence: o.sentence, at: Date.now() });
-    if (o.found) {
+    addHistory({ word: o.word, outcome: o.outcome, sentence: o.sentence, at: Date.now() });
+    if (o.outcome === "found") {
       setFound((n) => n + 1);
       // A confirmed word finishes the sentence on the server; typing starts afresh.
       sentWords.current = [];
@@ -79,13 +86,24 @@ export function Listen({ settings, onSettings, onHome, onHistory }: {
 
   useEffect(() => () => teardown("closed"), []);
   useEffect(() => {
+    // Browsers without speech recognition listen through the server when it offers transcription.
+    if (recognizer !== "none") return;
+    void fetchStatus().then((st) => {
+      if (st?.transcription) setRecognizer("server");
+      else setMode("type");
+    });
+  }, []);
+  useEffect(() => {
     if (c.cards.current && c.cards.current.id > guide) setGuide(c.cards.current.id);
   }, [c.cards.current?.id]);
 
   function stopInput(l: Live): void {
     l.transcriber?.stop();
+    l.transcriber = null;
     l.capture?.stop();
     l.capture = null;
+    void l.wake?.release().catch(() => {});
+    l.wake = null;
     if (l.mode === "voice") l.driver.endTurn();
     setInterim([]);
     setLevel(0);
@@ -113,14 +131,19 @@ export function Listen({ settings, onSettings, onHome, onHistory }: {
     let queue = Promise.resolve();
     // The detector counts audio from its first frame; words count from t0.
     let audioOffset = -1;
+    const server = recognizer === "server" && engine
+      ? new ServerTranscriber((start, pcm) => l.driver.segment(start, pcm))
+      : null;
     const cap = await startCapture({
       deviceId: settings.microphone || undefined,
       onFrame(pcm, peak) {
         setLevel(peak);
         if (audioOffset < 0) audioOffset = Math.max(0, Math.round(now()) - 100);
         if (!engine || c.speaking()) return; // Echo must not hear its own voice
+        const endMs = Math.round(now());
         queue = queue.then(async () => {
           for (const ev of await engine!.feed(pcm)) l.driver.acoustic({ ...ev, at_ms: ev.at_ms + audioOffset });
+          server?.feed(pcm, engine!.speechProb, endMs);
         });
       },
     });
@@ -130,10 +153,20 @@ export function Listen({ settings, onSettings, onHome, onHistory }: {
     }
     l.capture = cap;
     listMicrophones().then(setMics, () => setMics([]));
-    l.transcriber = new WebSpeechTranscriber();
+    try {
+      l.wake = (await navigator.wakeLock?.request("screen")) ?? null; // keep the screen on while listening
+    } catch {
+      l.wake = null;
+    }
+    if (recognizer === "server" && !server) {
+      setNotice("The voice detector failed to load, so listening is off in this browser. Typing works.");
+      return false;
+    }
+    l.transcriber = server ?? new WebSpeechTranscriber();
     l.transcriber.start(now, {
       onWord(text, start, end) {
-        l.driver.word(text, start, end);
+        // The server already has the words it transcribed; only the browser's own recognizer sends them.
+        if (!(l.transcriber instanceof ServerTranscriber)) l.driver.word(text, start, end);
         setSaid((s) => [...s, text].slice(-60));
       },
       onInterim: setInterim,
@@ -168,6 +201,14 @@ export function Listen({ settings, onSettings, onHome, onHistory }: {
     const conn = Connection.open(ticket.token, {
       onMessage(msg) {
         if (msg.type === "prediction") c.receive(msg);
+        else if (msg.type === "transcript") {
+          const l = live.current;
+          if (l?.transcriber instanceof ServerTranscriber && msg.words.length) {
+            l.transcriber.receive(msg.words, now());
+            l.driver.serverWords(Math.round(l.transcriber.lastSpeechMs ?? now()));
+          }
+        } else if (msg.type === "transcript_limit")
+          setNotice("This session has used its listening time. Stop and start again to carry on, or type.");
         else if (msg.type === "budget_exhausted") teardown("budget");
         else if (msg.type === "need_words") setNotice("Say or type a few words of the sentence first, then ask again.");
       },
@@ -175,14 +216,24 @@ export function Listen({ settings, onSettings, onHome, onHistory }: {
     });
     const driver = new Driver(conn);
     c.driver.current = driver;
+    // My words go to this session as hints, and the pause threshold from Settings.
+    driver.hints(hintsOf(readMyWords()));
+    driver.tuning(settings.pauseMs);
     const l: Live = {
       mode: chosen,
       conn,
       driver,
       transcriber: null,
+      wake: null,
       capture: null,
       // Typed sentences arrive whole, so only speech needs the pause clock.
-      timer: chosen === "voice" ? window.setInterval(() => driver.tick(now()), 250) : 0,
+      timer:
+        chosen === "voice"
+          ? window.setInterval(() => {
+              const t = l.transcriber;
+              driver.tick(now(), t instanceof ServerTranscriber ? t.lastSpeechMs : null);
+            }, 250)
+          : 0,
       keepalive: 0,
       minutes: Math.round(ticket.session_max_s / 60),
     };
@@ -237,22 +288,25 @@ export function Listen({ settings, onSettings, onHome, onHistory }: {
         <BackLink onHome={onHome} />
         <h1>Before Echo listens</h1>
         <div class="explain">
-          {voiceOk ? (
+          {recognizer === "browser" ? (
             <p>
-              With your voice, the browser turns speech into text with its own speech service: Chrome sends the audio
-              to Google, and Edge sends it to Microsoft. Echo listens for “um”, “uh” and held sounds with a small model
-              that runs on this computer, and only what it notices leaves the computer.
+              Your browser turns your speech into text with its own speech service, run by the browser’s maker. Echo
+              listens for “um”, “uh” and held sounds with a small model on this device, and only what it notices
+              leaves the device.
+            </p>
+          ) : recognizer === "server" ? (
+            <p>
+              In this browser, Echo sends the sound of each sentence to its server, which has a cloud speech service
+              turn it into text and keeps nothing. A small model on this device finds where your speech starts and
+              stops, and hears “um” and “uh”.
             </p>
           ) : (
-            <p>
-              Speaking to Echo needs Chrome or Edge on a computer for now. In this browser you can type the start of a
-              sentence instead, and Echo finds the word the same way.
-            </p>
+            <p>You can type the start of a sentence, and Echo finds the word the same way it does for speech.</p>
           )}
           <p>
-            To suggest a word, Echo’s server sends the last few sentences of text to Google’s Gemini model. The
-            conversation lasts only as long as the session: it is deleted when you close the page, and a session lasts
-            at most ten minutes. The words you look for are kept on this device, in “Words I looked for”.
+            To suggest a word, Echo’s server sends the last few sentences of text, and your list from My words, to a
+            cloud language model. The conversation lasts only as long as the session: it is deleted when you close the
+            page, and a session lasts at most ten minutes. History and settings stay on this device.
           </p>
         </div>
         {notice ? (
@@ -352,6 +406,7 @@ export function Listen({ settings, onSettings, onHome, onHistory }: {
 
       <WordStage
         cards={c.cards}
+        hint={settings.hint}
         waitingLabel={
           ended
             ? "Echo has stopped listening."
@@ -401,10 +456,10 @@ export function Listen({ settings, onSettings, onHome, onHistory }: {
             href="/history"
             onClick={(e) => {
               e.preventDefault();
-              onHistory();
+              onGo("/history");
             }}
           >
-            Words I looked for
+            History
           </a>
           .
         </p>

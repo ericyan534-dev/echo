@@ -1,4 +1,6 @@
+import { useState } from "preact/hooks";
 import type { Card, CardState } from "../engine/cards";
+import { firstSound } from "../engine/cue";
 import { Check, Cross, Speaker } from "./icons";
 
 /** Colour a card the way a communication board colours a cell: names and
@@ -11,6 +13,8 @@ interface Props {
   cards: CardState;
   /** A word to show at rest, before anything has played. */
   preview?: string;
+  /** "first-sound" shows only the start of each new word until it is tapped. */
+  hint?: "first-sound" | "word" | "spoken";
   waitingLabel: string;
   onHear(word: string): void;
   onYes(): void;
@@ -18,13 +22,13 @@ interface Props {
   onChoose(word: string): void;
 }
 
-export function WordStage({ cards, preview, waitingLabel, onHear, onYes, onNo, onChoose }: Props) {
+export function WordStage({ cards, preview, hint = "word", waitingLabel, onHear, onYes, onNo, onChoose }: Props) {
   const card = cards.current;
   return (
     <div class="stage">
       <div class="stage-main" aria-live="polite" aria-atomic="true">
         {card ? (
-          <MainCard card={card} asking={cards.asking} onHear={onHear} />
+          <MainCard key={card.id} card={card} asking={cards.asking} onHear={onHear} cueFirst={hint === "first-sound"} />
         ) : preview ? (
           <button
             type="button"
@@ -84,7 +88,31 @@ export function WordStage({ cards, preview, waitingLabel, onHear, onYes, onNo, o
   );
 }
 
-function MainCard({ card, asking, onHear }: { card: Card; asking: boolean; onHear(w: string): void }) {
+function MainCard({ card, asking, onHear, cueFirst }: {
+  card: Card;
+  asking: boolean;
+  onHear(w: string): void;
+  cueFirst: boolean;
+}) {
+  // The cueing ladder: the first sound, then the whole word, then the word aloud.
+  const [shown, setShown] = useState(!cueFirst || card.status !== "open");
+  if (!shown) {
+    const cue = firstSound(card.word);
+    return (
+      <button
+        type="button"
+        class={`card tint-${tint(card.word)}`}
+        onClick={() => setShown(true)}
+        aria-label={`It starts with ${cue}. Tap to see the whole word.`}
+      >
+        <span class="card-label">It starts with</span>
+        <span class="card-word" style={{ "--len": 5 }}>
+          {cue}…
+        </span>
+        <span class="card-hear">Tap to see the whole word</span>
+      </button>
+    );
+  }
   const label =
     card.status === "yes" ? "The word" : card.status === "no" ? "Echo has run out of guesses for this one" : "Echo’s guess";
   return (

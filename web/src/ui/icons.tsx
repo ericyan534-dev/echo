@@ -74,3 +74,28 @@ export const Trash = ({ size = 24 }: P) =>
     <path key="b" d="M9.5 7V4.5h5V7" />,
     <path key="c" d="M6.5 7l1 13h9l1-13" />,
   ]);
+
+export const Book = ({ size = 24 }: P) =>
+  base(size, [
+    <path key="a" d="M4.5 5.5A2 2 0 0 1 6.5 3.5H19v15H6.5a2 2 0 0 0-2 2z" />,
+    <path key="b" d="M4.5 20.5V5.5" />,
+    <path key="c" d="M9 8h6" />,
+  ]);
+
+export const Clock = ({ size = 24 }: P) =>
+  base(size, [<circle key="a" cx="12" cy="12" r="8.5" />, <path key="b" d="M12 7.5V12l3 2" />]);
+
+export const Info = ({ size = 24 }: P) =>
+  base(size, [<circle key="a" cx="12" cy="12" r="8.5" />, <path key="b" d="M12 11v5.5" />, <path key="c" d="M12 7.6v.01" />]);
+
+export const Plus = ({ size = 24 }: P) => base(size, [<path key="a" d="M12 5v14" />, <path key="b" d="M5 12h14" />]);
+
+export const Download = ({ size = 24 }: P) =>
+  base(size, [<path key="a" d="M12 4v11" />, <path key="b" d="M7.5 10.5L12 15l4.5-4.5" />, <path key="c" d="M5 19.5h14" />]);
+
+export const Printer = ({ size = 24 }: P) =>
+  base(size, [
+    <path key="a" d="M7 9V3.5h10V9" />,
+    <rect key="b" x="3.5" y="9" width="17" height="7.5" rx="2" />,
+    <path key="c" d="M7 14h10v6.5H7z" />,
+  ]);
