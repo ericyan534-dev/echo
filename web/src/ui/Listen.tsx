@@ -258,7 +258,13 @@ export function Listen({ settings, onSettings, onHome }: {
 
       {showSaid ? (
         <p class="transcript">
-          {said.join(" ")} <span class="interim">{interim.join(" ")}</span>
+          {said.length || interim.length ? (
+            <>
+              {said.join(" ")} <span class="interim">{interim.join(" ")}</span>
+            </>
+          ) : (
+            <span class="interim">Your words will appear here as Echo hears them.</span>
+          )}
         </p>
       ) : null}
 
