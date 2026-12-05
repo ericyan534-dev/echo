@@ -293,7 +293,7 @@ def get_settings() -> Settings:
         allowed_origins=tuple(
             o.strip().rstrip("/") for o in os.getenv("ALLOWED_ORIGINS", "").split(",")
             if o.strip()),
-        kill_switch=_flag("ECHO_KILL_SWITCH"),
+        kill_switch=_flag("ECHO_KILL_SWITCH") or _flag("KILL_SWITCH"),
         daily_llm_calls=int(os.getenv("DAILY_LLM_CALLS", "1500")),
         session_llm_calls=int(os.getenv("SESSION_LLM_CALLS", "120")),
         session_max_s=float(os.getenv("SESSION_MAX_S", "600")),
