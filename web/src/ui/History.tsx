@@ -33,13 +33,13 @@ export function History({ settings, onListen, onErased }: {
   return (
     <main class="page listen" id="main">
       <h1>History</h1>
-      <p class="lede">
+      <p class="lede no-print">
         Every word Echo offered while you listened, with what you said to it, newest first. It stays in this browser on
         this device; print it or save it as a spreadsheet to share with a therapist.
       </p>
       {entries.length ? (
         <>
-          <p class="history-summary">
+          <p class="history-summary no-print">
             {found} found · {entries.length - found} not the word
           </p>
           <div class="actions no-print">
@@ -50,7 +50,31 @@ export function History({ settings, onListen, onErased }: {
               <Download /> <span>Save as a spreadsheet (CSV)</span>
             </button>
           </div>
-          <ol class="history">
+          <table class="print-only print-table">
+            <caption>
+              Words looked for with Echo, printed {when.format(new Date())}. {found} found, {entries.length - found} not
+              the word.
+            </caption>
+            <thead>
+              <tr>
+                <th scope="col">When</th>
+                <th scope="col">Word Echo offered</th>
+                <th scope="col">What the speaker said</th>
+                <th scope="col">The sentence so far</th>
+              </tr>
+            </thead>
+            <tbody>
+              {[...entries].reverse().map((e) => (
+                <tr key={`p-${e.at}-${e.word}-${e.outcome}`}>
+                  <td>{when.format(new Date(e.at))}</td>
+                  <td>{e.word}</td>
+                  <td>{outcomeText(e.outcome)}</td>
+                  <td>{e.sentence ? `${e.sentence} …` : ""}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <ol class="history no-print">
             {entries.map((e) => (
               <li key={`${e.at}-${e.word}-${e.outcome}`} class="history-row">
                 <button
@@ -101,7 +125,10 @@ export function History({ settings, onListen, onErased }: {
         </>
       ) : (
         <div class="actions">
-          <p class="notice">The history is empty so far. Words appear here once Echo offers one while you listen.</p>
+          <p class="empty-state">
+            Your history is empty for now. Each word Echo offers while you listen appears here, with what you said to
+            it.
+          </p>
           <button type="button" class="btn btn-primary btn-big" onClick={onListen}>
             <Mic /> <span>Go to Listen</span>
           </button>

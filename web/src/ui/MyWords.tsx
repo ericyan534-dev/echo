@@ -58,7 +58,10 @@ export function MyWords({ onListen }: { onListen(): void }) {
           ))}
         </ul>
       ) : (
-        <p class="notice">The list is empty so far. Words you add here help Echo with names it could never guess.</p>
+        <p class="empty-state">
+          Your list is empty for now. Start with the names you reach for most, such as the people you live with, and
+          the place you were born.
+        </p>
       )}
       <div class="actions">
         <button type="button" class="btn btn-quiet btn-big" onClick={onListen}>

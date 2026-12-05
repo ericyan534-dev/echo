@@ -19,7 +19,7 @@ type Mode = "voice" | "type";
 
 const MIC_TEXT: Record<MicProblem, string> = {
   denied:
-    "The browser has blocked the microphone for this page. Click the icon at the left of the address bar, allow the microphone, then start again. Typing works too.",
+    "The browser has blocked the microphone for this page. Allow the microphone in the browser’s settings for this site, then start again. Typing works too.",
   missing: "Plug in a microphone, then start again. The browser’s list of microphones is empty. Typing works too.",
   unavailable: "Another app may be holding the microphone. Close it, then start again. Typing works too.",
 };
@@ -186,6 +186,16 @@ export function Listen({ settings, onSettings, onHome, onGo }: {
     setMode(chosen);
     setNotice("");
     setPhase("starting");
+    if (chosen === "voice") {
+      // Ask for the microphone first, so a refusal is said at once and no session is spent.
+      const probe = await startCapture({ deviceId: settings.microphone || undefined, onFrame() {} });
+      if (typeof probe === "string") {
+        setNotice(MIC_TEXT[probe]);
+        setPhase("explain");
+        return;
+      }
+      probe.stop();
+    }
     const ticket = await requestSession("live");
     if (typeof ticket === "string") {
       setNotice(refusalText(ticket, "live"));
@@ -286,29 +296,10 @@ export function Listen({ settings, onSettings, onHome, onGo }: {
     return (
       <main class="page listen" id="main">
         <BackLink onHome={onHome} />
-        <h1>Before Echo listens</h1>
-        <div class="explain">
-          {recognizer === "browser" ? (
-            <p>
-              Your browser turns your speech into text with its own speech service, run by the browser’s maker. Echo
-              listens for “um”, “uh” and held sounds with a small model on this device, and only what it notices
-              leaves the device.
-            </p>
-          ) : recognizer === "server" ? (
-            <p>
-              In this browser, Echo sends the sound of each sentence to its server, which has a cloud speech service
-              turn it into text and keeps nothing. A small model on this device finds where your speech starts and
-              stops, and hears “um” and “uh”.
-            </p>
-          ) : (
-            <p>You can type the start of a sentence, and Echo finds the word the same way it does for speech.</p>
-          )}
-          <p>
-            To suggest a word, Echo’s server sends the last few sentences of text, and your list from My words, to a
-            cloud language model. The conversation lasts only as long as the session: it is deleted when you close the
-            page, and a session lasts at most ten minutes. History and settings stay on this device.
-          </p>
-        </div>
+        <h1>Listen</h1>
+        <p class="lede">
+          Talk as you usually do. When a word won’t come, Echo shows the word it thinks you mean on a large card.
+        </p>
         {notice ? (
           <p class="notice" role="alert">
             {notice}
@@ -331,6 +322,42 @@ export function Listen({ settings, onSettings, onHome, onGo }: {
           <button type="button" class="btn btn-quiet" onClick={onHome}>
             <Back /> <span>Back to the examples</span>
           </button>
+        </div>
+        <p class="fine">
+          Echo knows names better when you add them to{" "}
+          <a
+            href="/words"
+            onClick={(e) => {
+              e.preventDefault();
+              onGo("/words");
+            }}
+          >
+            My words
+          </a>
+          , such as family, friends and places.
+        </p>
+        <h2 class="explain-title">Where your words go</h2>
+        <div class="explain">
+          {recognizer === "browser" ? (
+            <p>
+              Your browser turns your speech into text with its own speech service, run by the browser’s maker. Echo
+              listens for “um”, “uh” and held sounds with a small model on this device, and only what it notices
+              leaves the device.
+            </p>
+          ) : recognizer === "server" ? (
+            <p>
+              In this browser, Echo sends the sound of each sentence to its server, which has a cloud speech service
+              turn it into text and keeps nothing. A small model on this device finds where your speech starts and
+              stops, and hears “um” and “uh”.
+            </p>
+          ) : (
+            <p>You can type the start of a sentence, and Echo finds the word the same way it does for speech.</p>
+          )}
+          <p>
+            To suggest a word, Echo’s server sends the last few sentences of text, and your list from My words, to a
+            cloud language model. The conversation lasts only as long as the session: it is deleted when you close the
+            page, and a session lasts at most ten minutes. History and settings stay on this device.
+          </p>
         </div>
         {voiceOk ? (
           <p class="fine">The browser will ask for the microphone next. Echo uses it only while this page is open and listening.</p>

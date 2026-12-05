@@ -94,8 +94,7 @@ export function App() {
           by Liqian (Eric) Yan · <a href="https://liqianyan.com">liqianyan.com</a>
         </p>
         <p>
-          <a href="https://github.com/ericyan534-dev/echo">Source code</a> ·{" "}
-          <a href="/console/">Engineering console</a>
+          <a href="https://github.com/ericyan534-dev/echo">Source code</a>
         </p>
       </footer>
     </>

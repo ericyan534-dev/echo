@@ -1078,7 +1078,38 @@ legend {
   }
 }
 
+.print-only {
+  display: none;
+}
+
 @media print {
+  .print-only {
+    display: table;
+  }
+  .print-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 12pt;
+    margin-top: 12pt;
+  }
+  .print-table caption {
+    text-align: left;
+    font-size: 12pt;
+    margin-bottom: 8pt;
+  }
+  .print-table th,
+  .print-table td {
+    border: 1px solid #888;
+    padding: 6pt 8pt;
+    text-align: left;
+    vertical-align: top;
+  }
+  .print-table th {
+    background: #eee;
+  }
+  .print-table tr {
+    break-inside: avoid;
+  }
   .top,
   .foot,
   .no-print,
@@ -1139,4 +1170,19 @@ legend {
     transition: none !important;
     scroll-behavior: auto !important;
   }
+}
+
+.empty-state {
+  margin-top: 24px;
+  padding: 22px 24px;
+  border-radius: var(--r-big);
+  border: 2px dashed var(--line);
+  background: repeating-linear-gradient(-45deg, transparent 0 12px, var(--grid) 12px 14px), var(--ground);
+  color: var(--ink);
+  font-weight: 650;
+  max-width: 44rem;
+}
+
+.explain-title {
+  margin-top: 40px;
 }
