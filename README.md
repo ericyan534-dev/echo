@@ -1,5 +1,18 @@
 # Echo — real-time aphasia word-finding co-pilot
 
+<p align="center">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset=".github/assets/banner-dark.svg">
+  <img src=".github/assets/banner-light.svg" alt="Echo: real-time aphasia word-finding co-pilot" width="1200" height="200">
+</picture>
+</p>
+
+<p align="center">
+  <a href="https://github.com/ericyan534-dev/echo/commits/main"><img src="https://img.shields.io/github/last-commit/ericyan534-dev/echo?style=flat-square&labelColor=17181A&color=A8650F" alt="Last commit" height="20"></a>
+  <img src="https://img.shields.io/github/languages/top/ericyan534-dev/echo?style=flat-square&labelColor=17181A&color=A8650F" alt="Top language" height="20">
+  <a href="https://github.com/ericyan534-dev/echo/stargazers"><img src="https://img.shields.io/github/stars/ericyan534-dev/echo?style=flat-square&labelColor=17181A&color=A8650F" alt="Stars" height="20"></a>
+</p>
+
 Echo listens to a person with **aphasia/anomia**, detects the moment they get
 stuck searching for a word, and offers the **intended word** in ~1–2 s — or
 instantly via prefetch — so they finish *their own* sentence. HackMIT — Health &
@@ -175,3 +188,9 @@ entry points:
 Also: [`eval/record_protocol.md`](eval/record_protocol.md) (self-recorded
 eval-set protocol, not yet recorded).
 
+<p align="center">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset=".github/assets/divider-dark.svg">
+  <img src=".github/assets/divider-light.svg" alt="Decorative wave divider" width="1200" height="40">
+</picture>
+</p>
