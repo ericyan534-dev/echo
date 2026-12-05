@@ -12,5 +12,27 @@
   "status_url": "https://echo.liqianyan.com/api/status",
   "accent": "#ffd84d",
   "before_you_open": "The recorded examples play with sound in any browser, and live listening asks for your microphone.",
-  "provenance": "Built at HackMIT 2026 as a word-finding co-pilot for aphasia, then rebuilt in December 2026 as a complete web app: per-visitor sessions, on-device detection, listening in every browser, My words, History and Settings."
+  "provenance": "Built at HackMIT 2026 as a word-finding co-pilot for aphasia, then rebuilt in December 2026 as a complete web app: per-visitor sessions, on-device detection, listening in every browser, My words, History and Settings.",
+  "shots": [
+    {
+      "file": "shot-1.png",
+      "label": "Examples",
+      "alt": "The first page, where the Breakfast example has just played and Echo offers toaster for “I made some toast in the”, with oven and pan as other guesses."
+    },
+    {
+      "file": "shot-2.png",
+      "label": "Listen",
+      "alt": "The Listen screen after the sentence “I need to call the man who fixes pipes”, with plumber on the card and two earlier words below it."
+    },
+    {
+      "file": "shot-3.png",
+      "label": "My words",
+      "alt": "My words holding four names the speaker reaches for: Priya, Biscuit, Dr Okafor and Lisbon, each with a note on who or what it is."
+    },
+    {
+      "file": "shot-4.png",
+      "label": "History",
+      "alt": "History listing four words Echo offered, with what the speaker answered and when, and buttons to print it or save it as a spreadsheet."
+    }
+  ]
 }
