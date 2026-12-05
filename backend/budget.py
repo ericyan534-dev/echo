@@ -54,6 +54,28 @@ class BudgetedPredictor(WordPredictor):
         self.on_exhausted = on_exhausted
         self.calls = 0
         self.exhausted = False
+        if hasattr(inner, "predict_stream"):
+            # Offered only when the inner provider streams, so the pipeline's
+            # first-word path is taken exactly when it can help.
+            self.predict_stream = self._predict_stream
+
+    def _spend(self) -> bool:
+        if self.session_left <= 0 or not self.daily.take():
+            if not self.exhausted:
+                self.exhausted = True
+                if self.on_exhausted is not None:
+                    self.on_exhausted()
+            return False
+        self.session_left -= 1
+        self.calls += 1
+        return True
+
+    async def _predict_stream(self, context, fragment, **kwargs):
+        if not self._spend():
+            yield []
+            return
+        async for partial in self.inner.predict_stream(context, fragment, **kwargs):
+            yield partial
 
     @property
     def capabilities(self):
@@ -63,13 +85,7 @@ class BudgetedPredictor(WordPredictor):
                       excluded: list[str] | None = None,
                       entities: list[str] | None = None,
                       already_served: list[str] | None = None) -> list[Candidate]:
-        if self.session_left <= 0 or not self.daily.take():
-            if not self.exhausted:
-                self.exhausted = True
-                if self.on_exhausted is not None:
-                    self.on_exhausted()
+        if not self._spend():
             return []
-        self.session_left -= 1
-        self.calls += 1
         return await self.inner.predict(context, fragment, excluded=excluded,
                                         entities=entities, already_served=already_served)

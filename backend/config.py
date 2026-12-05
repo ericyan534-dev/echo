@@ -218,7 +218,7 @@ def get_settings() -> Settings:
             "live session -- set STUTTER_ALLOW_CPU=on.")
     return Settings(
         predictor_provider=os.getenv("PREDICTOR_PROVIDER", "gemini").lower(),
-        gemini_model=os.getenv("GEMINI_MODEL", "gemini-3.5-flash"),
+        gemini_model=os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite"),
         gemini_api_key=os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY"),
         claude_model=os.getenv("CLAUDE_MODEL", "claude-haiku-4-5"),
         claude_api_key=os.getenv("ANTHROPIC_API_KEY"),

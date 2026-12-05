@@ -11,6 +11,7 @@ list). Override with GEMINI_MODEL (e.g. gemini-2.5-flash) if needed.
 from __future__ import annotations
 
 import json
+import re
 
 from ..prompts import FEW_SHOTS, SYSTEM_PROMPT, build_user_text
 from ..schemas import Candidate
@@ -43,7 +44,7 @@ def _shot_answer(words: list[str]) -> str:
 
 
 class GeminiPredictor(WordPredictor):
-    def __init__(self, api_key: str | None, model: str = "gemini-3.5-flash", max_candidates: int = 3,
+    def __init__(self, api_key: str | None, model: str = "gemini-3.5-flash-lite", max_candidates: int = 3,
                  stream: bool = False) -> None:
         if not api_key:
             raise ValueError("GEMINI_API_KEY (or GOOGLE_API_KEY) is required for the Gemini predictor.")
@@ -84,19 +85,7 @@ class GeminiPredictor(WordPredictor):
         entities: list[str] | None = None,
         already_served: list[str] | None = None,
     ) -> list[Candidate]:
-        from google.genai import types  # lazy
-
-        config = types.GenerateContentConfig(
-            system_instruction=SYSTEM_PROMPT,
-            response_mime_type="application/json",
-            response_schema=_RESPONSE_SCHEMA,
-            temperature=0.2,
-            max_output_tokens=256,
-            # gemini-3.5-flash is a thinking model; without this it spends the
-            # whole output budget on thoughts and returns empty text. Thinking
-            # off also cuts latency — essential for the ~1-2s stall->word loop.
-            thinking_config=types.ThinkingConfig(thinking_budget=0),
-        )
+        config = self._config()
         contents = self._build_contents(context, fragment, excluded, entities,
                                         already_served)
         if self.stream:
@@ -106,6 +95,53 @@ class GeminiPredictor(WordPredictor):
                 model=self.model, contents=contents, config=config)
             text = _text_of(resp)
         return _parse(text, self.max_candidates)
+
+    def _config(self):
+        from google.genai import types  # lazy
+
+        return types.GenerateContentConfig(
+            system_instruction=SYSTEM_PROMPT,
+            response_mime_type="application/json",
+            response_schema=_RESPONSE_SCHEMA,
+            temperature=0.2,
+            max_output_tokens=256,
+            # Thinking off: a thinking model otherwise spends the output
+            # budget on thoughts, and the stall-to-word loop has no time for
+            # them. Gemini 2.x takes a zero budget; 3.x takes the minimal
+            # level and rejects a zero budget on its lite models.
+            thinking_config=(types.ThinkingConfig(thinking_budget=0)
+                             if self.model.startswith("gemini-2")
+                             else types.ThinkingConfig(thinking_level="minimal")),
+        )
+
+    async def predict_stream(
+        self,
+        context: list[str],
+        fragment: str,
+        excluded: list[str] | None = None,
+        entities: list[str] | None = None,
+        already_served: list[str] | None = None,
+    ):
+        """Yield the candidate list as it grows while the answer streams in.
+
+        The first word is complete well before the closing brace, so the
+        pipeline can show it while the alternates are still arriving.
+        """
+        config = self._config()
+        contents = self._build_contents(context, fragment, excluded, entities, already_served)
+        text = ""
+        seen = 0
+        stream = await self._client.aio.models.generate_content_stream(
+            model=self.model, contents=contents, config=config)
+        async for chunk in stream:
+            text += _text_of(chunk) or ""
+            partial = _parse_partial(text, self.max_candidates)
+            if len(partial) > seen:
+                seen = len(partial)
+                yield partial
+        final = _parse(text, self.max_candidates)
+        if final and len(final) >= seen:
+            yield final
 
     async def _generate_streamed(self, contents: list[dict], config) -> str | None:
         """generate_content_stream, concatenated. Structured-output chunks are
@@ -130,6 +166,24 @@ def _text_of(resp) -> str | None:
         return text or None
     except (AttributeError, IndexError, TypeError):
         return None
+
+
+_PARTIAL_ITEM = re.compile(
+    r'\{\s*"word"\s*:\s*"((?:[^"\\]|\\.)*)"\s*,\s*"confidence"\s*:\s*(-?[0-9.eE+-]+)\s*\}')
+
+
+def _parse_partial(text: str, max_candidates: int) -> list[Candidate]:
+    """The complete candidate objects in a JSON answer that is still arriving."""
+    out = []
+    for m in _PARTIAL_ITEM.finditer(text):
+        try:
+            word = json.loads('"%s"' % m.group(1)).strip()
+            conf = float(m.group(2))
+        except ValueError:
+            continue
+        if word:
+            out.append(Candidate(word=word, confidence=conf))
+    return out[:max_candidates]
 
 
 def _parse(text: str | None, max_candidates: int) -> list[Candidate]:
