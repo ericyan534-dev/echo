@@ -22,8 +22,8 @@ describe("My words", () => {
     list = addMyWord(list, "Biscuit", "the dog");
     saveMyWords(list);
     expect(readMyWords()).toEqual([
-      { word: "Biscuit", note: "the dog" },
-      { word: "Priya", note: "my daughter" },
+      { word: "Biscuit", note: "the dog", kind: "other" },
+      { word: "Priya", note: "my daughter", kind: "other" },
     ]);
     expect(hintsOf(readMyWords())).toEqual(["Biscuit", "Priya"]);
   });

@@ -1,73 +1,123 @@
 import { useState } from "preact/hooks";
-import { addMyWord, MAX_WORDS, readMyWords, saveMyWords, type MyWord } from "../engine/mywords";
-import { Mic, Plus, Trash } from "./icons";
-import { tint } from "./WordStage";
+import {
+  addMyWord,
+  filterMyWords,
+  KINDS,
+  MAX_WORDS,
+  readMyWords,
+  saveMyWords,
+  type Kind,
+  type MyWord,
+} from "../engine/mywords";
+import { Plus, Search, Speaker, Trash } from "./icons";
+import { speak } from "./speak";
+import { readSettings } from "./settings";
 
-export function MyWords({ onListen }: { onListen(): void }) {
+/** The board colour of each kind: people yellow, places green, things orange. */
+const KIND_TINT: Record<Kind, string> = { person: "name", place: "doing", food: "thing", medicine: "thing", other: "none" };
+
+export function MyWords() {
   const [words, setWords] = useState<MyWord[]>(readMyWords);
   const [word, setWord] = useState("");
   const [note, setNote] = useState("");
+  const [kind, setKind] = useState<Kind>("person");
+  const [show, setShow] = useState<Kind | "all">("all");
+  const [query, setQuery] = useState("");
 
   const update = (next: MyWord[]) => {
     setWords(next);
     saveMyWords(next);
   };
+  const shown = filterMyWords(words, show, query);
+  const count = (k: Kind | "all") => (k === "all" ? words.length : words.filter((w) => w.kind === k).length);
 
   return (
     <main class="page listen" id="main">
       <h1>My words</h1>
-      <p class="lede">
-        Add the names and words you often reach for: family, friends, places, pets, foods, medicines. Echo keeps them on
-        this device and gives them to its word model as hints each time you listen, so a name from this list can be the
-        word it offers.
-      </p>
+
       <form
         class="add-word"
         onSubmit={(e) => {
           e.preventDefault();
-          update(addMyWord(words, word, note));
+          update(addMyWord(words, word, note, kind));
           setWord("");
           setNote("");
+          setShow("all");
+          setQuery("");
         }}
       >
         <label class="field">
           <span>Word or name</span>
-          <input type="text" value={word} maxLength={40} required placeholder="Priya"
+          <input type="text" value={word} maxLength={40} required autoComplete="off"
             onInput={(e) => setWord((e.target as HTMLInputElement).value)} />
         </label>
         <label class="field">
-          <span>Who or what it is, if you like</span>
-          <input type="text" value={note} maxLength={60} placeholder="my daughter"
+          <span>Who or what it is (optional)</span>
+          <input type="text" value={note} maxLength={60} autoComplete="off"
             onInput={(e) => setNote((e.target as HTMLInputElement).value)} />
         </label>
+        <label class="field">
+          <span>Kind</span>
+          <select value={kind} onChange={(e) => setKind((e.target as HTMLSelectElement).value as Kind)}>
+            {KINDS.map((k) => (
+              <option key={k.kind} value={k.kind}>
+                {k.label}
+              </option>
+            ))}
+          </select>
+        </label>
         <button type="submit" class="btn btn-primary btn-big" disabled={!word.trim() || words.length >= MAX_WORDS}>
-          <Plus /> <span>Add to my words</span>
+          <Plus /> <span>Add</span>
         </button>
       </form>
+
       {words.length ? (
-        <ul class="my-words">
-          {words.map((w) => (
-            <li key={w.word} class={`cell my-word tint-${tint(w.word)}`}>
-              <span class="cell-word">{w.word}</span>
-              {w.note ? <span class="cell-hint">{w.note}</span> : null}
-              <button type="button" class="btn btn-quiet btn-small" onClick={() => update(words.filter((x) => x.word !== w.word))}
-                aria-label={`Remove ${w.word}`}>
-                <Trash size={20} /> <span>Remove</span>
-              </button>
-            </li>
-          ))}
-        </ul>
+        <>
+          <div class="word-filters">
+            <div class="kind-tabs" role="group" aria-label="Show">
+              {([{ kind: "all", label: "All" }, ...KINDS] as { kind: Kind | "all"; label: string }[]).map((k) => (
+                <button key={k.kind} type="button" class="kind-tab" aria-pressed={show === k.kind}
+                  onClick={() => setShow(k.kind)}>
+                  {k.label} <span class="kind-count">{count(k.kind)}</span>
+                </button>
+              ))}
+            </div>
+            <label class="field search-field">
+              <span class="sr-only">Find a word</span>
+              <span class="search-wrap">
+                <Search size={20} />
+                <input type="search" placeholder="Find a word" value={query}
+                  onInput={(e) => setQuery((e.target as HTMLInputElement).value)} />
+              </span>
+            </label>
+          </div>
+          {shown.length ? (
+            <ul class="my-words">
+              {shown.map((w) => (
+                <li key={w.word} class={`cell my-word tint-${KIND_TINT[w.kind]}`}>
+                  <button type="button" class="my-word-say" onClick={() => speak(w.word, readSettings().voiceRate)}
+                    aria-label={`${w.word}. Tap to hear it.`}>
+                    <span class="cell-word">{w.word}</span>
+                    <span class="cell-hint">
+                      <Speaker size={18} /> {w.note || KINDS.find((k) => k.kind === w.kind)?.label}
+                    </span>
+                  </button>
+                  <button type="button" class="btn btn-quiet btn-small" onClick={() => update(words.filter((x) => x.word !== w.word))}
+                    aria-label={`Remove ${w.word}`}>
+                    <Trash size={20} /> <span>Remove</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p class="empty-state">Nothing here matches. Try another kind or a shorter search.</p>
+          )}
+        </>
       ) : (
         <p class="empty-state">
-          Your list is empty for now. Start with the names you reach for most, such as the people you live with, and
-          the place you were born.
+          Your list is empty for now. Start with the people you live with, the places you go, and the medicines you take.
         </p>
       )}
-      <div class="actions">
-        <button type="button" class="btn btn-quiet btn-big" onClick={onListen}>
-          <Mic /> <span>Go to Listen</span>
-        </button>
-      </div>
     </main>
   );
 }

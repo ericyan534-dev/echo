@@ -99,3 +99,19 @@ export const Printer = ({ size = 24 }: P) =>
     <rect key="b" x="3.5" y="9" width="17" height="7.5" rx="2" />,
     <path key="c" d="M7 14h10v6.5H7z" />,
   ]);
+
+export const Chat = ({ size = 24 }: P) =>
+  base(size, [<path key="a" d="M4.5 5.5h15v10h-8l-4.5 4v-4h-2.5z" />, <path key="b" d="M8.5 9.5h7M8.5 12.5h4.5" />]);
+
+export const IdCard = ({ size = 24 }: P) =>
+  base(size, [
+    <rect key="a" x="3" y="5" width="18" height="14" rx="2.5" />,
+    <circle key="b" cx="8.5" cy="11" r="2" />,
+    <path key="c" d="M5.8 16c.6-1.4 1.6-2 2.7-2s2.1.6 2.7 2M14 10h4M14 13.5h4" />,
+  ]);
+
+export const Pencil = ({ size = 24 }: P) =>
+  base(size, [<path key="a" d="M4 20l1-4.5L15.5 5l3.5 3.5L8.5 19z" />, <path key="b" d="M13.5 7l3.5 3.5" />]);
+
+export const Upload = ({ size = 24 }: P) =>
+  base(size, [<path key="a" d="M12 16V5" />, <path key="b" d="M7.5 9.5L12 5l4.5 4.5" />, <path key="c" d="M5 19.5h14" />]);

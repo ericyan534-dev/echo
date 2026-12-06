@@ -2,23 +2,26 @@ import type { JSX } from "preact";
 import { useEffect, useState } from "preact/hooks";
 import { History } from "./ui/History";
 import { HowItWorks } from "./ui/HowItWorks";
-import { Book, Clock, Gear, Info, Mic } from "./ui/icons";
-import { Home } from "./ui/Home";
+import { Book, Chat, Clock, Gear, Info, Mic } from "./ui/icons";
 import { Listen } from "./ui/Listen";
 import { MyWords } from "./ui/MyWords";
+import { Phrases } from "./ui/Phrases";
 import { SettingsPage } from "./ui/SettingsPage";
 import { useSettings } from "./ui/settings";
 
-export type Route = "/" | "/listen" | "/words" | "/history" | "/settings" | "/how";
-const ROUTES: Route[] = ["/listen", "/words", "/history", "/settings", "/how"];
-const routeOf = (path: string): Route => ROUTES.find((r) => path.startsWith(r)) ?? "/";
+export type Route = "/listen" | "/phrases" | "/words" | "/history" | "/settings" | "/how";
+const ROUTES: Route[] = ["/listen", "/phrases", "/words", "/history", "/settings", "/how"];
+/** The app opens on Listen, the thing a returning person uses. */
+const routeOf = (path: string): Route => ROUTES.find((r) => path.startsWith(r)) ?? "/listen";
 
-const NAV: { route: Route; label: string; icon: (p: { size?: number }) => JSX.Element }[] = [
+const NAV: { route: Route; label: string; icon: (p: { size?: number }) => JSX.Element; wide?: boolean }[] = [
   { route: "/listen", label: "Listen", icon: Mic },
+  { route: "/phrases", label: "Phrases", icon: Chat },
   { route: "/words", label: "My words", icon: Book },
   { route: "/history", label: "History", icon: Clock },
   { route: "/settings", label: "Settings", icon: Gear },
-  { route: "/how", label: "How it works", icon: Info },
+  // On a phone the bar keeps to five; How it works sits in the header instead.
+  { route: "/how", label: "How it works", icon: Info, wide: true },
 ];
 
 export function App() {
@@ -28,6 +31,7 @@ export function App() {
   useEffect(() => {
     const onPop = () => setRoute(routeOf(location.pathname));
     addEventListener("popstate", onPop);
+    if (location.pathname === "/") history.replaceState(null, "", "/listen");
     return () => removeEventListener("popstate", onPop);
   }, []);
 
@@ -38,56 +42,51 @@ export function App() {
     document.getElementById("main")?.focus({ preventScroll: true });
   };
 
+  const link = (r: Route) => ({
+    href: r,
+    "aria-current": route === r ? ("page" as const) : undefined,
+    onClick: (e: MouseEvent) => {
+      e.preventDefault();
+      go(r);
+    },
+  });
+
   return (
     <>
       <a class="skip" href="#main">
         Skip to the main content
       </a>
       <header class="top page-wide">
-        <a
-          class="wordmark"
-          href="/"
-          aria-current={route === "/" ? "page" : undefined}
-          onClick={(e) => {
-            e.preventDefault();
-            go("/");
-          }}
-        >
+        <a class="wordmark" {...link("/listen")}>
           <span class="wordmark-cell" aria-hidden="true">
             E
           </span>
           Echo
         </a>
+        <a class="how-link" {...link("/how")}>
+          <Info size={20} /> <span>How it works</span>
+        </a>
         <nav class="app-nav" aria-label="Echo">
-          {NAV.map(({ route: r, label, icon: Icon }) => (
-            <a
-              key={r}
-              class="nav-item"
-              href={r}
-              aria-current={route === r ? "page" : undefined}
-              onClick={(e) => {
-                e.preventDefault();
-                go(r);
-              }}
-            >
+          {NAV.map(({ route: r, label, icon: Icon, wide }) => (
+            <a key={r} class={`nav-item${wide ? " nav-wide" : ""}`} {...link(r)}>
               <Icon size={22} />
               <span>{label}</span>
             </a>
           ))}
         </nav>
       </header>
-      {route === "/" ? (
-        <Home settings={settings} onListen={() => go("/listen")} onHow={() => go("/how")} />
-      ) : route === "/listen" ? (
-        <Listen settings={settings} onSettings={patch} onHome={() => go("/")} onGo={go} />
+      {route === "/listen" ? (
+        <Listen settings={settings} onSettings={patch} onGo={go} />
+      ) : route === "/phrases" ? (
+        <Phrases settings={settings} />
       ) : route === "/words" ? (
-        <MyWords onListen={() => go("/listen")} />
+        <MyWords />
       ) : route === "/history" ? (
-        <History settings={settings} onListen={() => go("/listen")} onErased={() => patch({})} />
+        <History settings={settings} onGo={go} />
       ) : route === "/settings" ? (
         <SettingsPage settings={settings} patch={patch} />
       ) : (
-        <HowItWorks onListen={() => go("/listen")} onHome={() => go("/")} />
+        <HowItWorks settings={settings} onListen={() => go("/listen")} />
       )}
       <footer class="foot page-wide">
         <p>

@@ -1,11 +1,13 @@
 import { useState } from "preact/hooks";
+import type { Route } from "../app";
 import { clearHistory, historyCsv, outcomeText, readHistory, type HistoryEntry } from "../engine/history";
-import { SpokenOutput } from "../engine/output";
-import { Back, Download, Mic, Printer, Speaker, Trash } from "./icons";
+import { addMyWord, hasMyWord, readMyWords, saveMyWords } from "../engine/mywords";
+import { cueFor, STEPS, stuckWords, type StuckWord } from "../engine/practice";
+import { Back, Check, Download, Mic, Plus, Printer, Speaker, Trash } from "./icons";
 import type { Settings } from "./settings";
+import { speak } from "./speak";
 import { tint } from "./WordStage";
 
-const voice = new SpokenOutput();
 const when = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
 
 function downloadCsv(entries: HistoryEntry[]): void {
@@ -20,23 +22,25 @@ function downloadCsv(entries: HistoryEntry[]): void {
   URL.revokeObjectURL(url);
 }
 
-export function History({ settings, onListen, onErased }: {
-  settings: Settings;
-  onListen(): void;
-  onErased(): void;
-}) {
+export function History({ settings, onGo }: { settings: Settings; onGo(r: Route): void }) {
   const [entries, setEntries] = useState<HistoryEntry[]>(readHistory);
+  const [mine, setMine] = useState(readMyWords);
   const [confirming, setConfirming] = useState(false);
-  voice.setRate(settings.voiceRate);
+  const [practising, setPractising] = useState<StuckWord | null>(null);
   const found = entries.filter((e) => e.outcome === "found").length;
+  const stuck = stuckWords(entries);
+
+  const keep = (s: StuckWord) => {
+    const next = addMyWord(mine, s.word, "", /^[A-Z]/.test(s.word) ? "person" : "other");
+    setMine(next);
+    saveMyWords(next);
+  };
+
+  if (practising) return <Practice word={practising} rate={settings.voiceRate} onClose={() => setPractising(null)} />;
 
   return (
     <main class="page listen" id="main">
       <h1>History</h1>
-      <p class="lede no-print">
-        Every word Echo offered while you listened, with what you said to it, newest first. It stays in this browser on
-        this device; print it or save it as a spreadsheet to share with a therapist.
-      </p>
       {entries.length ? (
         <>
           <p class="history-summary no-print">
@@ -50,6 +54,35 @@ export function History({ settings, onListen, onErased }: {
               <Download /> <span>Save as a spreadsheet (CSV)</span>
             </button>
           </div>
+
+          {stuck.length ? (
+            <section class="stuck no-print" aria-labelledby="stuck-title">
+              <h2 id="stuck-title">Words to practise</h2>
+              <ul class="stuck-list">
+                {stuck.map((s) => (
+                  <li key={s.word} class="stuck-row">
+                    <span class={`stuck-word tint-${tint(s.word)}`}>{s.word}</span>
+                    <span class="stuck-times">
+                      {s.times === 1 ? "once" : `${s.times} times`}
+                    </span>
+                    <button type="button" class="btn btn-primary btn-small" onClick={() => setPractising(s)}>
+                      <Mic size={20} /> <span>Practise</span>
+                    </button>
+                    {hasMyWord(mine, s.word) ? (
+                      <span class="stuck-kept">
+                        <Check size={20} /> In My words
+                      </span>
+                    ) : (
+                      <button type="button" class="btn btn-quiet btn-small" onClick={() => keep(s)}>
+                        <Plus size={20} /> <span>Add to My words</span>
+                      </button>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ) : null}
+
           <table class="print-only print-table">
             <caption>
               Words looked for with Echo, printed {when.format(new Date())}. {found} found, {entries.length - found} not
@@ -74,17 +107,19 @@ export function History({ settings, onListen, onErased }: {
               ))}
             </tbody>
           </table>
+
+          <h2 class="no-print">Every word</h2>
           <ol class="history no-print">
             {entries.map((e) => (
               <li key={`${e.at}-${e.word}-${e.outcome}`} class="history-row">
                 <button
                   type="button"
                   class={`cell history-word tint-${e.outcome === "found" ? tint(e.word) : "none"}`}
-                  onClick={() => voice.present(e.word)}
+                  onClick={() => speak(e.word, settings.voiceRate)}
                   aria-label={`${e.word}. Tap to hear it.`}
                 >
                   <span class="cell-word">{e.word}</span>
-                  <span class="cell-hint no-print">
+                  <span class="cell-hint">
                     <Speaker size={18} /> Tap to hear it
                   </span>
                 </button>
@@ -100,16 +135,11 @@ export function History({ settings, onListen, onErased }: {
           <div class="actions no-print">
             {confirming ? (
               <>
-                <button
-                  type="button"
-                  class="btn btn-primary"
-                  onClick={() => {
-                    clearHistory();
-                    setEntries([]);
-                    setConfirming(false);
-                    onErased();
-                  }}
-                >
+                <button type="button" class="btn btn-primary" onClick={() => {
+                  clearHistory();
+                  setEntries([]);
+                  setConfirming(false);
+                }}>
                   <Trash /> <span>Yes, clear all {entries.length} entries</span>
                 </button>
                 <button type="button" class="btn btn-quiet" onClick={() => setConfirming(false)}>
@@ -125,15 +155,55 @@ export function History({ settings, onListen, onErased }: {
         </>
       ) : (
         <div class="actions">
-          <p class="empty-state">
-            Your history is empty for now. Each word Echo offers while you listen appears here, with what you said to
-            it.
-          </p>
-          <button type="button" class="btn btn-primary btn-big" onClick={onListen}>
+          <p class="empty-state">Your history is empty for now. Each word Echo offers while you listen appears here.</p>
+          <button type="button" class="btn btn-primary btn-big" onClick={() => onGo("/listen")}>
             <Mic /> <span>Go to Listen</span>
           </button>
         </div>
       )}
+    </main>
+  );
+}
+
+/** Practise one word: the sentence with a gap, then its first sound, then the word, spoken. */
+function Practice({ word, rate, onClose }: { word: StuckWord; rate: number; onClose(): void }) {
+  const [step, setStep] = useState(0);
+  const current = STEPS[step];
+  const last = step === STEPS.length - 1;
+  const label = current === "sentence" ? "Finish the sentence" : current === "sound" ? "It starts with" : "The word";
+  return (
+    <main class="page listen practice" id="main">
+      <h1>Practise</h1>
+      <div class={`card tint-${tint(word.word)} practice-card`} aria-live="polite">
+        <span class="card-label">{label}</span>
+        <span class={current === "sentence" ? "practice-sentence" : "card-word"}
+          style={current === "sentence" ? undefined : { "--len": Math.max(5, word.word.length) }}>
+          {cueFor(word.word, word.sentence, current)}
+        </span>
+      </div>
+      <div class="answer practice-answer">
+        <button type="button" class="btn btn-yes" onClick={() => { speak(word.word, rate); onClose(); }}>
+          <Check /> <span>I said it</span>
+        </button>
+        {last ? (
+          <button type="button" class="btn btn-no" onClick={() => speak(word.word, rate)}>
+            <Speaker /> <span>Say it again</span>
+          </button>
+        ) : (
+          <button type="button" class="btn btn-no" onClick={() => {
+            const next = step + 1;
+            setStep(next);
+            if (STEPS[next] === "word") speak(word.word, rate);
+          }}>
+            <Plus /> <span>{step === 0 ? "Give me the first sound" : "Show me the word"}</span>
+          </button>
+        )}
+      </div>
+      <div class="actions">
+        <button type="button" class="btn btn-quiet" onClick={onClose}>
+          <Back /> <span>Back to History</span>
+        </button>
+      </div>
     </main>
   );
 }

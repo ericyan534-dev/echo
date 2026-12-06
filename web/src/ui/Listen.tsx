@@ -2,16 +2,17 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import { AcousticEngine } from "../engine/acoustic";
 import { listMicrophones, startCapture, type Capture, type MicProblem } from "../engine/capture";
 import { Driver } from "../engine/driver";
-import { addHistory } from "../engine/history";
-import { hintsOf, readMyWords } from "../engine/mywords";
+import { addHistory, readHistory } from "../engine/history";
+import { addMyWord, hasMyWord, hintsOf, readMyWords, saveMyWords } from "../engine/mywords";
 import { acousticModels } from "../engine/ort";
 import { Connection, fetchStatus, requestSession, type Ending } from "../engine/protocol";
 import { liveListeningSupported, ServerTranscriber, tokenize, WebSpeechTranscriber } from "../engine/transcriber";
 import type { Route } from "../app";
-import { Back, Keyboard, Mic, Pause, Play, Search, Stop } from "./icons";
+import { Keyboard, Mic, Pause, Play, Plus, Search, Speaker, Stop } from "./icons";
 import type { Settings } from "./settings";
 import { useCards, type Outcome } from "./useCards";
 import { endingText, refusalText } from "./words";
+import { speak } from "./speak";
 import { WordStage } from "./WordStage";
 
 type Phase = "explain" | "starting" | "live" | "paused" | "ended";
@@ -24,16 +25,6 @@ const MIC_TEXT: Record<MicProblem, string> = {
   unavailable: "Another app may be holding the microphone. Close it, then start again. Typing works too.",
 };
 
-const GUIDES: Record<Mode, { lead: string; line: string }[]> = {
-  voice: [
-    { lead: "Read this aloud, and stop before the last word.", line: "I made some toast in the …" },
-    { lead: "Now try a hesitation. Say “um” where the word should be.", line: "We are flying to the biggest city in Japan, um …" },
-  ],
-  type: [
-    { lead: "Type the start of a sentence, then press Help me find a word.", line: "I made some toast in the" },
-    { lead: "Try one that describes the word instead.", line: "I need to call the man who fixes pipes" },
-  ],
-};
 
 /** Which recognizer turns speech into text in this browser. */
 type Recognizer = "browser" | "server" | "none";
@@ -50,10 +41,9 @@ interface Live {
   minutes: number;
 }
 
-export function Listen({ settings, onSettings, onHome, onGo }: {
+export function Listen({ settings, onSettings, onGo }: {
   settings: Settings;
   onSettings(p: Partial<Settings>): void;
-  onHome(): void;
   onGo(r: Route): void;
 }) {
   const [recognizer, setRecognizer] = useState<Recognizer>(liveListeningSupported() ? "browser" : "none");
@@ -66,16 +56,23 @@ export function Listen({ settings, onSettings, onHome, onGo }: {
   const [showSaid, setShowSaid] = useState(false);
   const [level, setLevel] = useState(0);
   const [mics, setMics] = useState<MediaDeviceInfo[]>([]);
-  const [guide, setGuide] = useState(0);
   const [draft, setDraft] = useState("");
   const [found, setFound] = useState(0);
   const sentWords = useRef<string[]>([]);
   const live = useRef<Live | null>(null);
   const t0 = useRef(0);
   const now = () => performance.now() - t0.current;
+  const [finished, setFinished] = useState("");
+  const [lastWord, setLastWord] = useState("");
+  const [mine, setMine] = useState(readMyWords);
+  // The last few words the person confirmed, to hear again from the start screen.
+  const recent = [...new Set(readHistory().filter((e) => e.outcome === "found").map((e) => e.word))].slice(0, 8);
   const record = (o: Outcome) => {
     addHistory({ word: o.word, outcome: o.outcome, sentence: o.sentence, at: Date.now() });
     if (o.outcome === "found") {
+      // The sentence as the person meant it, ready to be said aloud.
+      setFinished(`${o.sentence} ${o.word}`.trim());
+      setLastWord(o.word);
       setFound((n) => n + 1);
       // A confirmed word finishes the sentence on the server; typing starts afresh.
       sentWords.current = [];
@@ -93,9 +90,6 @@ export function Listen({ settings, onSettings, onHome, onGo }: {
       else setMode("type");
     });
   }, []);
-  useEffect(() => {
-    if (c.cards.current && c.cards.current.id > guide) setGuide(c.cards.current.id);
-  }, [c.cards.current?.id]);
 
   function stopInput(l: Live): void {
     l.transcriber?.stop();
@@ -205,7 +199,6 @@ export function Listen({ settings, onSettings, onHome, onGo }: {
     t0.current = performance.now();
     c.reset();
     setSaid([]);
-    setGuide(0);
     setDraft("");
     sentWords.current = [];
     const conn = Connection.open(ticket.token, {
@@ -227,7 +220,7 @@ export function Listen({ settings, onSettings, onHome, onGo }: {
     const driver = new Driver(conn);
     c.driver.current = driver;
     // My words go to this session as hints, and the pause threshold from Settings.
-    driver.hints(hintsOf(readMyWords()));
+    driver.hints(hintsOf(readMyWords()).slice(0, 50));
     driver.tuning(settings.pauseMs);
     const l: Live = {
       mode: chosen,
@@ -295,11 +288,7 @@ export function Listen({ settings, onSettings, onHome, onGo }: {
   if (phase === "explain" || phase === "starting" || (phase === "ended" && !live.current && !c.cards.current)) {
     return (
       <main class="page listen" id="main">
-        <BackLink onHome={onHome} />
         <h1>Listen</h1>
-        <p class="lede">
-          Talk as you usually do. When a word won’t come, Echo shows the word it thinks you mean on a large card.
-        </p>
         {notice ? (
           <p class="notice" role="alert">
             {notice}
@@ -319,54 +308,41 @@ export function Listen({ settings, onSettings, onHome, onGo }: {
           >
             <Keyboard /> <span>{phase === "starting" && mode === "type" ? "Starting" : "Type instead"}</span>
           </button>
-          <button type="button" class="btn btn-quiet" onClick={onHome}>
-            <Back /> <span>Back to the examples</span>
-          </button>
         </div>
-        <p class="fine">
-          Echo knows names better when you add them to{" "}
+        {recent.length ? (
+          <div class="recent recent-start">
+            <h2 class="recent-title">Recent words</h2>
+            <ul>
+              {recent.map((w) => (
+                <li key={w}>
+                  <button type="button" class="recent-word" onClick={() => speak(w, settings.voiceRate)}>
+                    <Speaker size={18} /> <span>{w}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ) : null}
+        <p class="fine privacy-line">
+          {recognizer === "server"
+            ? "Your speech is sent to Echo’s server to become text, and your sentence to a word model. Nothing is kept after the session."
+            : recognizer === "browser"
+              ? "Your browser’s speech service turns speech into text, and your sentence goes to a word model. Nothing is kept after the session."
+              : "Your sentence goes to a word model. Nothing is kept after the session."}{" "}
           <a
-            href="/words"
+            href="/how"
             onClick={(e) => {
               e.preventDefault();
-              onGo("/words");
+              onGo("/how");
             }}
           >
-            My words
+            How it works
           </a>
-          , such as family, friends and places.
         </p>
-        <h2 class="explain-title">Where your words go</h2>
-        <div class="explain">
-          {recognizer === "browser" ? (
-            <p>
-              Your browser turns your speech into text with its own speech service, run by the browser’s maker. Echo
-              listens for “um”, “uh” and held sounds with a small model on this device, and only what it notices
-              leaves the device.
-            </p>
-          ) : recognizer === "server" ? (
-            <p>
-              In this browser, Echo sends the sound of each sentence to its server, which has a cloud speech service
-              turn it into text and keeps nothing. A small model on this device finds where your speech starts and
-              stops, and hears “um” and “uh”.
-            </p>
-          ) : (
-            <p>You can type the start of a sentence, and Echo finds the word the same way it does for speech.</p>
-          )}
-          <p>
-            To suggest a word, Echo’s server sends the last few sentences of text, and your list from My words, to a
-            cloud language model. The conversation lasts only as long as the session: it is deleted when you close the
-            page, and a session lasts at most ten minutes. History and settings stay on this device.
-          </p>
-        </div>
-        {voiceOk ? (
-          <p class="fine">The browser will ask for the microphone next. Echo uses it only while this page is open and listening.</p>
-        ) : null}
       </main>
     );
   }
 
-  const g = GUIDES[mode][guide];
   const ended = phase === "ended";
   const typing = mode === "type";
   return (
@@ -384,12 +360,6 @@ export function Listen({ settings, onSettings, onHome, onGo }: {
         ) : null}
       </div>
 
-      {g && !ended ? (
-        <div class="guide">
-          <p class="guide-lead">{g.lead}</p>
-          <p class="guide-line">{g.line}</p>
-        </div>
-      ) : null}
 
       {notice ? (
         <p class="notice" role="alert">
@@ -412,7 +382,6 @@ export function Listen({ settings, onSettings, onHome, onGo }: {
               value={draft}
               autoComplete="off"
               maxLength={300}
-              placeholder="I made some toast in the"
               onInput={(e) => setDraft((e.target as HTMLInputElement).value)}
             />
           </label>
@@ -449,14 +418,31 @@ export function Listen({ settings, onSettings, onHome, onGo }: {
         onChoose={c.choose}
       />
 
+      {finished && !ended ? (
+        <div class="sentence-done">
+          <p class="sentence-text">{finished}</p>
+          <div class="actions">
+            <button type="button" class="btn btn-primary" onClick={() => speak(finished, settings.voiceRate)}>
+              <Speaker /> <span>Say my sentence</span>
+            </button>
+            {lastWord && !hasMyWord(mine, lastWord) ? (
+              <button type="button" class="btn btn-quiet" onClick={() => {
+                const next = addMyWord(mine, lastWord, "", /^[A-Z]/.test(lastWord) ? "person" : "other");
+                setMine(next);
+                saveMyWords(next);
+              }}>
+                <Plus /> <span>Add “{lastWord}” to My words</span>
+              </button>
+            ) : null}
+          </div>
+        </div>
+      ) : null}
+
       <div class="thumb-bar">
         {ended ? (
           <>
             <button type="button" class="btn btn-primary btn-big" onClick={() => void start(mode)}>
               {typing ? <Keyboard /> : <Mic />} <span>Start again</span>
-            </button>
-            <button type="button" class="btn btn-quiet" onClick={onHome}>
-              <Back /> <span>Back to the examples</span>
             </button>
           </>
         ) : (
@@ -510,20 +496,5 @@ export function Listen({ settings, onSettings, onHome, onGo }: {
         </label>
       ) : null}
     </main>
-  );
-}
-
-function BackLink({ onHome }: { onHome(): void }) {
-  return (
-    <a
-      href="/"
-      class="back"
-      onClick={(e) => {
-        e.preventDefault();
-        onHome();
-      }}
-    >
-      <Back size={20} /> <span>Echo</span>
-    </a>
   );
 }

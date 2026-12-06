@@ -5,7 +5,8 @@ import { listMicrophones, startCapture, type Capture } from "../engine/capture";
 import { eraseEverything } from "../engine/history";
 import { acousticModels } from "../engine/ort";
 import { SpokenOutput } from "../engine/output";
-import { Mic, Speaker, Stop, Trash } from "./icons";
+import { makeBackup, restoreBackup } from "../engine/backup";
+import { Download, Mic, Speaker, Stop, Trash, Upload } from "./icons";
 import { defaults, type Settings } from "./settings";
 
 const voice = new SpokenOutput();
@@ -37,7 +38,6 @@ export function SettingsPage({ settings, patch }: { settings: Settings; patch(p:
   return (
     <main class="page listen" id="main">
       <h1>Settings</h1>
-      <p class="lede">These stay in this browser on this device, and Echo uses them every time you come back.</p>
 
       <div class="settings-grid settings-page">
         <fieldset>
@@ -119,9 +119,11 @@ export function SettingsPage({ settings, patch }: { settings: Settings; patch(p:
 
       <Calibration settings={settings} patch={patch} />
 
+      <Backup />
+
       <section class="erase" aria-labelledby="erase-title">
         <h2 id="erase-title">Erase everything</h2>
-        <p class="band-note">This removes your history, My words and these settings from this browser.</p>
+        <p class="fine">Removes your history, My words, phrases, card and settings from this browser.</p>
         <div class="actions">
           {erasing ? (
             <>
@@ -214,10 +216,7 @@ function Calibration({ settings, patch }: { settings: Settings; patch(p: Partial
         <input type="range" min={800} max={4000} step={100} value={settings.pauseMs}
           onInput={(e) => patch({ pauseMs: Number((e.target as HTMLInputElement).value) })} />
       </label>
-      <p class="band-note">
-        Or let Echo measure your pace: press Measure my pace, read the passage aloud the way you usually talk, then
-        press Done.
-      </p>
+      <p class="fine">Measure my pace: read a short passage aloud the way you usually talk.</p>
       {state === "reading" ? <p class="guide-line passage">{PASSAGE}</p> : null}
       <div class="actions">
         {state === "reading" ? (
@@ -229,6 +228,57 @@ function Calibration({ settings, patch }: { settings: Settings; patch(p: Partial
             <Mic /> <span>{state === "starting" ? "Asking for the microphone" : "Measure my pace"}</span>
           </button>
         )}
+      </div>
+      {note ? <p class="notice" role="status">{note}</p> : null}
+    </section>
+  );
+}
+
+function Backup() {
+  const [note, setNote] = useState("");
+  const fileRef = useRef<HTMLInputElement>(null);
+
+  function save(): void {
+    const blob = new Blob([JSON.stringify(makeBackup(), null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `echo-backup-${new Date().toISOString().slice(0, 10)}.json`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+    setNote("The backup file is in your downloads.");
+  }
+
+  async function restore(file: File): Promise<void> {
+    try {
+      const r = restoreBackup(await file.text());
+      setNote(
+        `Restored ${r.myWords} of My words, ${r.phrases} phrases and ${r.history} history entries${r.card ? ", and your card" : ""}. Reloading…`,
+      );
+      window.setTimeout(() => location.reload(), 1200);
+    } catch (err) {
+      setNote(err instanceof Error ? err.message : "This file could not be read.");
+    }
+  }
+
+  return (
+    <section class="backup" aria-labelledby="backup-title">
+      <h2 id="backup-title">Backup</h2>
+      <p class="fine">One file with My words, phrases, your card, history and settings, for another device or a family member.</p>
+      <div class="actions">
+        <button type="button" class="btn btn-quiet" onClick={save}>
+          <Download /> <span>Save a backup file</span>
+        </button>
+        <button type="button" class="btn btn-quiet" onClick={() => fileRef.current?.click()}>
+          <Upload /> <span>Restore from a file</span>
+        </button>
+        <input ref={fileRef} type="file" accept=".json,application/json" class="sr-only" tabIndex={-1} aria-hidden="true"
+          onChange={(e) => {
+            const f = (e.target as HTMLInputElement).files?.[0];
+            if (f) void restore(f);
+          }} />
       </div>
       {note ? <p class="notice" role="status">{note}</p> : null}
     </section>
