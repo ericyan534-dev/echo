@@ -75,7 +75,7 @@ export function HowItWorks({ settings, onListen }: { settings: Settings; onListe
             In Chrome and Edge on a computer, the browser turns your speech into text with its own speech service, run
             by the browser’s maker. In other browsers, Echo sends the sound of each sentence to its server, which has a
             cloud speech service turn it into text and keeps nothing. Echo’s own listener for “um”, “uh” and held sounds
-            runs on your device, and only what it notices leaves it.
+            runs on your device; of the sound it hears, only the moments it notices leave it.
           </p>
           <p>
             To suggest a word, Echo’s server sends the last few sentences of text and your list from My words to a
@@ -85,6 +85,11 @@ export function HowItWorks({ settings, onListen }: { settings: Settings; onListe
           <p>
             History, My words, your phrases, your card and settings stay in this browser on this device. Settings can
             save them all to a backup file, and erase them.
+          </p>
+          <p>
+            Page visits are counted with Cloudflare Web Analytics, without cookies: the page’s address, the page you
+            came from, how long it took to load, your browser and your country. Nothing you say or type, and none of
+            your lists, photos or recordings, is part of it.
           </p>
         </div>
       </section>

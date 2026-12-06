@@ -36,6 +36,8 @@ Echo opens on **Listen**. Start listening, or type the start of a sentence, and 
 
 **Phrases** holds the things you say every day in groups (Quick, Needs, Feelings, People, Out and about, and any you add), each spoken with one tap and kept in the order you choose, with a field to type anything and have it said. "Show my card" fills the screen with your name, what you want people to know, and who to call, for someone you have just met. **My words** keeps the names and things you reach for most, sorted into people, places, food and drink, medicines and other, with search; they go to the word model as hints. Any word or phrase can have a photo, which appears on the card when Echo offers that word, and a recording in a familiar voice that plays when it is tapped. Photos and recordings stay in the browser and in your backup file and are never uploaded. **History** lists every word Echo offered with a Yes or No mark, picks out the words to practise with the sentence, the first sound and the spoken word as cues, records which cue was on screen when you said it, and prints or saves as a CSV for a speech-language pathologist. **Settings** covers text size, colours, which hand the buttons sit under, the voice, the microphone, the pause length, which cues practice offers, a lock so a family member's set-up can't be changed by accident, and one backup file (up to 25 MB, photos and recordings included) that restores on another device. **How it works** has the four recorded examples.
 
+Page visits are counted with Cloudflare Web Analytics, without cookies. Nothing you say or type, and none of your lists, photos or recordings, is part of it.
+
 ## How a word gets to the card
 
 <p align="center">
@@ -45,7 +47,7 @@ Echo opens on **Listen**. Start listening, or type the start of a sentence, and 
 </picture>
 </p>
 
-Speech recognisers tidy away exactly the sounds Echo needs. Chrome's recogniser drops "um" and "uh", and transcripts shorten a held "theeee" to "the". So Echo listens to the raw audio as well as the words. In the browser, Silero VAD, a 136,000-parameter filler classifier (FillerNet) and a held-sound rule run through ONNX Runtime Web on every 100 ms of audio, and only the events they notice leave the device. In Chrome and Edge on a computer the browser's own recogniser supplies the words; everywhere else the voice detector cuts speech into short segments and the server transcribes them verbatim, keeping the fillers.
+Speech recognisers tidy away exactly the sounds Echo needs. Chrome's recogniser drops "um" and "uh", and transcripts shorten a held "theeee" to "the". So Echo listens to the raw audio as well as the words. In the browser, Silero VAD, a 136,000-parameter filler classifier (FillerNet) and a held-sound rule run through ONNX Runtime Web on every 100 ms of audio, and of the audio, only the events they notice leave the device. In Chrome and Edge on a computer the browser's own recogniser supplies the words; everywhere else the voice detector cuts speech into short segments and the server transcribes them verbatim, keeping the fillers.
 
 The server's stall detector (`backend/stall_detector.py`) fires on a pause longer than your threshold, a filler, or a hedge such as "what's it called". When you go quiet for 700 ms mid-sentence it already starts one request to the word model, so by the time the pause counts as a stall the word is usually there. Each visitor gets their own session, created when the page opens its socket and deleted when it closes.
 

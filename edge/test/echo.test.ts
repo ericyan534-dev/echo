@@ -59,12 +59,12 @@ describe("the app's files", () => {
     }
   });
 
-  it("gives every app route the page, with its charset and marked no-transform", async () => {
+  it("gives every app route the page with its charset, open to the analytics beacon (no no-transform)", async () => {
     for (const path of ["/", "/listen", "/phrases", "/words", "/history", "/settings", "/how", "/some/other/route"]) {
       const r = await call(path);
       expect(r.status, path).toBe(200);
       expect(r.headers.get("content-type"), path).toBe("text/html; charset=utf-8");
-      expect(r.headers.get("cache-control"), path).toContain("no-transform");
+      expect(r.headers.get("cache-control"), path).not.toContain("no-transform");
       expect(await r.text(), path).toContain('<div id="app">');
     }
   });

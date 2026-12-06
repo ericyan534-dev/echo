@@ -168,7 +168,7 @@ export const looksLikeFile = (path: string): boolean => path.startsWith("/assets
  * app's page, as before. A path that names a file and does not exist gets a
  * plain 404, never the page: a browser asking for an old build file during a
  * deploy must not receive HTML it would treat as script or style. HTML goes
- * out with its charset and marked no-transform, so nothing is injected into it. */
+ * out with its charset. */
 async function serveApp(request: Request, env: Env, url: URL): Promise<Response> {
   const res = await env.ASSETS.fetch(request);
   const type = res.headers.get("content-type") ?? "";
@@ -181,7 +181,7 @@ async function serveApp(request: Request, env: Env, url: URL): Promise<Response>
   }
   const headers = new Headers(res.headers);
   headers.set("content-type", "text/html; charset=utf-8");
-  headers.set("cache-control", "public, max-age=0, must-revalidate, no-transform");
+  headers.set("cache-control", "public, max-age=0, must-revalidate");
   return new Response(res.body, { status: res.status, statusText: res.statusText, headers });
 }
 
