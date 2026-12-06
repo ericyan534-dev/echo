@@ -17,7 +17,7 @@ Echo listens while you talk, notices when you get stuck on a word, and shows the
 
 <p align="center">
 <a href="https://echo.liqianyan.com"><img src="docs/media/stall-to-card.gif" alt="The Family example in Echo: the sentence “I am going to visit Priya in” appears word by word, Echo marks a hesitation, and a card with the word Boston lands." width="800"></a>
-<br><sub>One of the four recorded examples the app opens with. The voice is synthesized; the word is what the live model answered for this clip.</sub>
+<br><sub>One of the four recorded examples in How it works. The voice is synthesized; the word is what the live model answered for this clip.</sub>
 </p>
 
 ## The moment it's for
@@ -32,9 +32,9 @@ People with aphasia often know exactly the word they want and still can't reach 
 
 ## What the app does
 
-You can watch the four recorded examples before giving it a microphone, which is how most people meet it. After that, **Listen** works by voice in every browser, or by typing the start of a sentence. A card appears on its own when you stall, and "Help me find a word" asks at any moment. In Settings a new card can show just the first sound ("Pr…") until you tap it, the whole word, or the word spoken aloud.
+Echo opens on **Listen**. Start listening, or type the start of a sentence, and a card appears when you stall; "Help me find a word" asks at any moment. A new card can show just the first sound ("Pr…") until you tap it, the whole word, or the word spoken aloud. Once you say yes, "Say my sentence" reads the finished sentence out, and the word can go straight into My words.
 
-**My words** holds the names and things you reach for most: family, friends, places, pets, medicines. They go to the model as hints, so a name from the list can be the word it offers. **History** keeps every word Echo offered with your Yes or No, the sentence and the time, and prints as a table or saves as a CSV for a speech-language pathologist. Text size, colours, which hand the buttons sit under, the microphone and the pause length all stay on your device; the pause length can be measured by reading a short passage aloud.
+**Phrases** holds the things you say every day, each spoken with one tap, and a field to type anything and have it said. "Show my card" fills the screen with your name, what helps you talk, and who to call, for someone you have just met. **My words** keeps the names and things you reach for most, sorted into people, places, food and drink, medicines and other, with search; they go to the word model as hints. **History** lists every word Echo offered with your Yes or No, picks out the words to practise with a sentence, first-sound and spoken cue, and prints or saves as a CSV for a speech-language pathologist. **Settings** covers text size, colours, which hand the buttons sit under, the voice, the microphone and the pause length, and saves everything to one backup file that restores on another device. **How it works** has the four recorded examples.
 
 ## How a word gets to the card
 
