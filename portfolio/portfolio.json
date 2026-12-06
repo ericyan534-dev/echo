@@ -12,27 +12,27 @@
   "status_url": "https://echo.liqianyan.com/api/status",
   "accent": "#ffd84d",
   "before_you_open": "Echo opens on Listen; it asks for your microphone when you start, and typing works too.",
-  "provenance": "Built at HackMIT 2026 as a word-finding co-pilot for aphasia, then rebuilt in December 2026 as a complete web app: per-visitor sessions, on-device detection, listening in every browser, My words, History and Settings.",
+  "provenance": "Built at HackMIT 2026 as a word-finding co-pilot for aphasia, then rebuilt in December 2026 as a complete web app: per-visitor sessions, on-device detection, listening in every browser, phrases in groups, My words with photos and recorded voices, History with practice, and Settings.",
   "shots": [
     {
       "file": "shot-1.png",
       "label": "Listen",
-      "alt": "Listen after a word was confirmed: the card shows toaster, the finished sentence can be said aloud, and earlier words sit below the card."
+      "alt": "Listen asking “Is this your word?” with the card Dr Okafor, No and Yes beneath it, an earlier word to hear again, and the sentence typed so far."
     },
     {
       "file": "shot-2.png",
       "label": "Phrases",
-      "alt": "Phrases with a button to show the person's own card, a field to type and say anything, and eight saved phrases that are spoken with one tap."
+      "alt": "Phrases with Show my card, a field to type and say anything, group tabs for Quick, Needs, Feelings, People and Out and about, and the Needs phrases, one of them just spoken."
     },
     {
       "file": "shot-3.png",
       "label": "My words",
-      "alt": "My words holding six names and things sorted by kind, with filters for people, places, food and drink, medicines and other, and a search."
+      "alt": "My words holding six names and things coloured by kind, with filters for people, places, food and drink, medicines and other, a search and an Edit button."
     },
     {
       "file": "shot-4.png",
       "label": "History",
-      "alt": "History with the words to practise, buttons to print it or save it as a spreadsheet, and every word Echo offered with what the speaker answered."
+      "alt": "History with print and spreadsheet buttons, the words to practise with which cue helped, and every word Echo offered with a Yes or No mark."
     }
   ]
 }
