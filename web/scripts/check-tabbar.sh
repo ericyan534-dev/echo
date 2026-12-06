@@ -28,6 +28,7 @@ for W in 360 390 430; do
             [ $DEVICE = 150 ] && E "document.documentElement.style.fontSize = '$(echo "$P * 1.5" | bc)%'; 1" >/dev/null
             E "document.fonts.ready.then(() => 1)" >/dev/null
             R=$(E "$MEASURE"); n=$((n + 1))
+            [ $DEVICE = 100 ] && [ $THEME = light ] && [ $HAND = right ] && [ $ROUTE = listen ] && echo "  $W px, $SIZE: labels ${R%%|*}"
             if [ -n "${R#*|}" ]; then
               echo "$W px, $SIZE, $THEME, $HAND hand, device text $DEVICE %, /$ROUTE (labels ${R%%|*}): ${R#*|}"
               fails=$((fails + 1))
