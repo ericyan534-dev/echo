@@ -1774,6 +1774,17 @@ h2.no-print {
   margin: 0;
   padding: 0;
 }
+.setup-names li {
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: var(--t-name-2);
+  color: var(--ink);
+  font-weight: 750;
+}
+.setup-done,
+.setup-body .card-form .btn {
+  justify-self: start;
+}
 .setup-end {
   display: flex;
   justify-content: flex-end;

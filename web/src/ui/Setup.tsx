@@ -67,13 +67,13 @@ export function Setup({ settings, patch, onEnd }: { settings: Settings; patch(p:
             </button>
           </form>
           {names.length ? (
-            <ul class="recent-list setup-names">
+            <ul class="setup-names" aria-label="Names added">
               {names.map((n) => (
-                <li key={n} class="recent-word">{n}</li>
+                <li key={n}>{n}</li>
               ))}
             </ul>
           ) : null}
-          <button type="button" class="btn btn-primary" onClick={() => finish("names")}>
+          <button type="button" class="btn btn-quiet setup-done" onClick={() => finish("names")}>
             <Check /> <span>Done with names</span>
           </button>
         </div>
