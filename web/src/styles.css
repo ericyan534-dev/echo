@@ -1724,3 +1724,62 @@ h2.no-print {
 .lock-settings .actions {
   margin-top: 12px;
 }
+
+/* ---- first-run set-up on Listen ---- */
+
+.setup {
+  margin-top: 28px;
+  display: grid;
+  gap: 12px;
+  padding: 16px 18px;
+  border-radius: var(--r-big);
+  border: 2px dashed var(--line);
+  background: var(--panel);
+}
+.setup-tasks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.setup-task.is-done {
+  border-color: var(--yes);
+}
+.setup-task.is-done svg {
+  color: var(--yes);
+}
+.setup-aa {
+  font-weight: 800;
+  font-size: 1.1rem;
+  width: 24px;
+  text-align: center;
+}
+.setup-body {
+  display: grid;
+  gap: 12px;
+  border: 0;
+  margin: 0;
+  padding: 4px 0 0;
+}
+.setup-name {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: end;
+}
+.setup-names {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.setup-end {
+  display: flex;
+  justify-content: flex-end;
+}
+@media (max-width: 520px) {
+  .setup-task {
+    flex: 1 1 100%;
+  }
+}

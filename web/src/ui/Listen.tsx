@@ -12,6 +12,8 @@ import { micChoices } from "../engine/devices";
 import { listenHeading } from "../engine/listenstatus";
 import { Eye, Keyboard, Mic, Pause, Play, Plus, Search, Speaker, Stop, Undo } from "./icons";
 import { QuickPhrases } from "./QuickPhrases";
+import { offerSetup } from "../engine/setup";
+import { Setup } from "./Setup";
 import { showFullScreen } from "./showStore";
 import { tint } from "./WordStage";
 import type { Settings } from "./settings";
@@ -70,6 +72,8 @@ export function Listen({ settings, onSettings, onGo }: {
   const [finished, setFinished] = useState("");
   const [lastWord, setLastWord] = useState("");
   const [mine, setMine] = useState(readMyWords);
+  // Offered once, to someone with nothing set up yet; never in the way of Listen.
+  const [setup, setSetup] = useState(() => !settings.locked && offerSetup());
   // A Yes can be taken back for a few seconds.
   const [canUndo, setCanUndo] = useState(false);
   const undoTimer = useRef(0);
@@ -352,6 +356,7 @@ export function Listen({ settings, onSettings, onGo }: {
             <Keyboard /> <span>{phase === "starting" && mode === "type" ? "Starting" : "Type instead"}</span>
           </button>
         </div>
+        {setup ? <Setup settings={settings} patch={onSettings} onEnd={() => setSetup(false)} /> : null}
         <QuickPhrases rate={settings.voiceRate} onMore={() => onGo("/phrases")} />
         {recent.length ? (
           <div class="recent recent-start">

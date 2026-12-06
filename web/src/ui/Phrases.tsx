@@ -122,7 +122,7 @@ export function Phrases({ settings, patch }: { settings: Settings; patch(p: Part
   );
 }
 
-function CardForm({ card, onSave }: { card: MyCard; onSave(c: MyCard): void }) {
+export function CardForm({ card, onSave }: { card: MyCard; onSave(c: MyCard): void }) {
   const [c, setC] = useState<MyCard>(card);
   const field = (key: keyof MyCard, label: string, phone = false, max = 60) => (
     <label class="field">
