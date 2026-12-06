@@ -9,7 +9,7 @@ import {
   type Kind,
   type MyWord,
 } from "../engine/mywords";
-import { Camera, Mic, Plus, Search, Speaker, Trash } from "./icons";
+import { Camera, Mic, Pencil, Plus, Search, Speaker, Trash } from "./icons";
 import { speak } from "./speak";
 import { LockBar } from "./Lock";
 import { forgetItem, photoFor, useMedia, voiceFor } from "./media";
@@ -28,6 +28,7 @@ export function MyWords({ settings, patch }: { settings: Settings; patch(p: Part
   const [show, setShow] = useState<Kind | "all">("all");
   const [query, setQuery] = useState("");
   const [media, setMedia] = useState<string | null>(null);
+  const [editing, setEditing] = useState(false);
   useMedia();
 
   const update = (next: MyWord[]) => {
@@ -91,16 +92,26 @@ export function MyWords({ settings, patch }: { settings: Settings; patch(p: Part
                 </button>
               ))}
             </div>
-            <label class="field search-field">
-              <span class="sr-only">Find a word</span>
-              <span class="search-wrap">
-                <Search size={20} />
-                <input type="search" placeholder="Find a word" value={query}
-                  onInput={(e) => setQuery((e.target as HTMLInputElement).value)} />
-              </span>
-            </label>
+            <div class="list-tools">
+              <label class="field search-field">
+                <span class="sr-only">Find a word</span>
+                <span class="search-wrap">
+                  <Search size={20} />
+                  <input type="search" placeholder="Find a word" value={query}
+                    onInput={(e) => setQuery((e.target as HTMLInputElement).value)} />
+                </span>
+              </label>
+              {!locked ? (
+                <button type="button" class="btn btn-quiet btn-small" aria-pressed={editing} onClick={() => {
+                  setEditing(!editing);
+                  setMedia(null);
+                }}>
+                  <Pencil size={20} /> <span>{editing ? "Done" : "Edit"}</span>
+                </button>
+              ) : null}
+            </div>
           </div>
-          {media && !locked ? <MediaEditor item={media} rate={settings.voiceRate} onClose={() => setMedia(null)} /> : null}
+          {media && editing && !locked ? <MediaEditor item={media} rate={settings.voiceRate} onClose={() => setMedia(null)} /> : null}
           {shown.length ? (
             <ul class="my-words">
               {shown.map((w) => (
@@ -115,7 +126,7 @@ export function MyWords({ settings, patch }: { settings: Settings; patch(p: Part
                       </span>
                     </span>
                   </button>
-                  {!locked ? (
+                  {editing && !locked ? (
                     <span class="my-word-edit">
                       <button type="button" class="btn btn-quiet btn-small" aria-label={`Photo and voice for ${w.word}`}
                         aria-expanded={media === w.word} onClick={() => setMedia(media === w.word ? null : w.word)}>
