@@ -76,6 +76,9 @@ export function Listen({ settings, onSettings, onGo }: {
   const [setup, setSetup] = useState(() => !settings.locked && offerSetup());
   // A Yes can be taken back for a few seconds.
   const [canUndo, setCanUndo] = useState(false);
+  // After a Yes the found word comes first: the quick row waits until the
+  // person has said or shown the sentence.
+  const [dealt, setDealt] = useState(true);
   const undoTimer = useRef(0);
   // The last few words the person confirmed, to hear again from the start screen.
   const recent = [...new Set(readHistory().filter((e) => e.outcome === "found").map((e) => e.word))].slice(0, 8);
@@ -87,6 +90,7 @@ export function Listen({ settings, onSettings, onGo }: {
       setLastWord(o.word);
       setFound((n) => n + 1);
       setCanUndo(true);
+      setDealt(false);
       clearTimeout(undoTimer.current);
       undoTimer.current = window.setTimeout(() => setCanUndo(false), 8000);
       // A confirmed word finishes the sentence on the server; typing starts afresh.
@@ -102,6 +106,7 @@ export function Listen({ settings, onSettings, onGo }: {
     clearTimeout(undoTimer.current);
     setCanUndo(false);
     c.undo();
+    setDealt(true);
     setFinished("");
     setLastWord("");
     setFound((n) => Math.max(0, n - 1));
@@ -472,13 +477,16 @@ export function Listen({ settings, onSettings, onGo }: {
         <div class="sentence-done">
           <p class="sentence-text">{finished}</p>
           <div class="actions">
-            <button type="button" class="btn btn-primary" onClick={() => speak(finished, settings.voiceRate)}>
+            <button type="button" class="btn btn-primary" onClick={() => { speak(finished, settings.voiceRate); setDealt(true); }}>
               <Speaker /> <span>Say my sentence</span>
             </button>
             <button
               type="button"
               class="btn btn-quiet"
-              onClick={() => showFullScreen({ text: finished, lead: "", tint: lastWord ? tint(lastWord) : "thing" })}
+              onClick={() => {
+                setDealt(true);
+                showFullScreen({ text: finished, lead: "", tint: lastWord ? tint(lastWord) : "thing" });
+              }}
             >
               <Eye /> <span>Show the other person</span>
             </button>
@@ -500,7 +508,7 @@ export function Listen({ settings, onSettings, onGo }: {
         </div>
       ) : null}
 
-      {!ended && !waiting ? <QuickPhrases rate={settings.voiceRate} onMore={() => onGo("/phrases")} /> : null}
+      {!ended && !waiting && (dealt || !finished) ? <QuickPhrases rate={settings.voiceRate} onMore={() => onGo("/phrases")} /> : null}
 
       <div class="thumb-bar">
         {ended ? (
