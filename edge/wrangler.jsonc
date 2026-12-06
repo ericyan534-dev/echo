@@ -13,8 +13,10 @@
     "binding": "ASSETS",
     // /listen and any other app path load the app.
     "not_found_handling": "single-page-application",
-    // Only these paths run the Worker. Everything else is served as a free, unmetered static asset.
-    "run_worker_first": ["/api/*", "/ws"]
+    // The Worker runs first for the API and for the page and small files, so a
+    // missing file gets a 404 instead of the page and HTML gets its headers.
+    // The large model, runtime and clip files are served directly, unmetered.
+    "run_worker_first": ["/*", "!/models/*", "!/ort/*", "!/replay/*", "!/fonts/*"]
   },
   "vars": {
     "BACKEND_ORIGIN": "https://lqy-echo.fly.dev",

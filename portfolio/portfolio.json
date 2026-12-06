@@ -3,10 +3,36 @@
   "pitch": "Echo notices when a word won't come and shows it on a card.",
   "url": "https://echo.liqianyan.com",
   "source": "https://github.com/ericyan534-dev/echo",
-  "stack": ["Python and FastAPI", "Preact and TypeScript", "ONNX Runtime Web"],
+  "stack": [
+    "Python and FastAPI",
+    "Preact and TypeScript",
+    "ONNX Runtime Web"
+  ],
   "version": "1.0.0",
   "status_url": "https://echo.liqianyan.com/api/status",
   "accent": "#ffd84d",
-  "before_you_open": "The examples play with sound and need no microphone; live listening uses your microphone in Chrome or Edge.",
-  "provenance": "Built at HackMIT 2026 as a word-finding co-pilot for aphasia, then rebuilt in December 2026 as a public app with per-visitor sessions, on-device detection and recorded demonstrations."
+  "before_you_open": "Echo opens on Listen; it asks for your microphone when you start, and typing works too.",
+  "provenance": "Built at HackMIT 2026 as a word-finding co-pilot for aphasia, then rebuilt in December 2026 as a complete web app: per-visitor sessions, on-device detection, listening in every browser, phrases in groups, My words with photos and recorded voices, History with practice, and Settings.",
+  "shots": [
+    {
+      "file": "shot-1.png",
+      "label": "Listen",
+      "alt": "Listen asking “Is this your word?” with the card Dr Okafor, No and Yes beneath it, an earlier word to hear again, and the sentence typed so far."
+    },
+    {
+      "file": "shot-2.png",
+      "label": "Phrases",
+      "alt": "Phrases with Show my card, a field to type and say anything, group tabs for Quick, Needs, Feelings, People and Out and about, and the Needs phrases, one of them just spoken."
+    },
+    {
+      "file": "shot-3.png",
+      "label": "My words",
+      "alt": "My words holding six names and things coloured by kind, with filters for people, places, food and drink, medicines and other, a search and an Edit button."
+    },
+    {
+      "file": "shot-4.png",
+      "label": "History",
+      "alt": "History with print and spreadsheet buttons, the words to practise with which cue helped, and every word Echo offered with a Yes or No mark."
+    }
+  ]
 }

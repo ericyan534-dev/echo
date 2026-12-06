@@ -1,13 +1,27 @@
 import { useCallback, useRef, useState } from "preact/hooks";
-import { choose, dismiss, emptyCards, onPrediction, sayNo, sayYes, type CardState } from "../engine/cards";
+import { choose, dismiss, emptyCards, onPrediction, sayNo, sayYes, undoYes, type CardState } from "../engine/cards";
+import { removeLatest } from "../engine/history";
 import type { Driver } from "../engine/driver";
 import type { PredictionMsg } from "../engine/protocol";
 import { SpokenOutput } from "../engine/output";
+import { speak } from "./speak";
 
 const voice = new SpokenOutput();
 
-/** Card state plus the actions every screen shares. */
-export function useCards(opts: { speakAutomatically: boolean; voiceRate: number; now(): number }) {
+export interface Outcome {
+  word: string;
+  outcome: "found" | "no" | "none";
+  sentence: string;
+}
+
+/** Card state plus the actions every screen shares. Each action also tells
+ * the server, so the visitor's own session knows what was said about it. */
+export function useCards(opts: {
+  hint: "first-sound" | "word" | "spoken";
+  voiceRate: number;
+  now(): number;
+  onOutcome?(o: Outcome): void;
+}) {
   const [cards, setCards] = useState<CardState>(emptyCards);
   const ref = useRef(cards);
   ref.current = cards;
@@ -25,28 +39,54 @@ export function useCards(opts: { speakAutomatically: boolean; voiceRate: number;
       const next = onPrediction(ref.current, msg);
       update(next);
       const after = next.current;
+      if (after?.status === "no" && before?.status !== "no") {
+        opts.onOutcome?.({ word: before?.word ?? after.word, outcome: "none", sentence: after.fragment });
+      }
       if (after && after !== before && (!before || after.id !== before.id || after.word !== before.word)) {
         driver.current?.suggestionShown(opts.now());
-        if (opts.speakAutomatically && after.status === "open") voice.present(after.word);
+        if (opts.hint === "spoken" && after.status === "open") speak(after.word, opts.voiceRate);
       }
     },
-    [opts.speakAutomatically, opts.now],
+    [opts.hint, opts.now, opts.onOutcome],
   );
+
+  const confirm = (next: CardState) => {
+    update(next);
+    const card = next.current;
+    if (!card) return;
+    driver.current?.accept(card.word);
+    opts.onOutcome?.({ word: card.word, outcome: "found", sentence: card.fragment });
+  };
 
   return {
     cards,
     driver,
     receive,
     reset: () => update(emptyCards),
-    hear: (word: string) => voice.present(word),
+    hear: (word: string) => {
+      speak(word, opts.voiceRate);
+      driver.current?.heard(word);
+    },
     speaking: () => voice.speaking,
-    yes: () => update(sayYes(ref.current)),
-    choose: (w: string) => update(choose(ref.current, w)),
+    yes: () => confirm(sayYes(ref.current)),
+    choose: (w: string) => confirm(choose(ref.current, w)),
     no: () => {
+      const said = ref.current.current;
       const { state, rejected } = sayNo(ref.current);
       update(state);
-      if (rejected.length) driver.current?.reject(rejected);
+      if (rejected.length) {
+        driver.current?.reject(rejected);
+        if (said) opts.onOutcome?.({ word: said.word, outcome: "no", sentence: said.fragment });
+      }
     },
     dismiss: () => update(dismiss(ref.current)),
+    /** Take back a Yes: the card reopens, the server forgets the sentence, and History drops it. */
+    undo: () => {
+      const card = ref.current.current;
+      if (!card || card.status !== "yes") return;
+      update(undoYes(ref.current));
+      driver.current?.unaccept(card.word);
+      removeLatest(card.word, "found");
+    },
   };
 }

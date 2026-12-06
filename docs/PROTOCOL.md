@@ -43,8 +43,8 @@ too many messages; `4501` this server has no server-side acoustic detection.
 Limits held in the server whatever the edge does: one message is at most
 16,384 characters; a word at most 48; `context` at most 12 lines of 200; 40
 messages a second with bursts to 120; audio frames at most 16,000 bytes, 30 a
-second. A session ends after `SESSION_MAX_S` or `SESSION_IDLE_S` without speech
-input, with `{"type":"session_end","reason":"time"|"idle"}` before the close.
+second. A session ends after `SESSION_MAX_S`, or after `SESSION_IDLE_S` without speech
+input or a ping, with `{"type":"session_end","reason":"time"|"idle"}` before the close.
 
 ## `/ws` messages, page to server
 
@@ -55,8 +55,11 @@ input, with `{"type":"session_end","reason":"time"|"idle"}` before the close.
 | `turn_end` | | the sentence is over (2.5 s of quiet, 4 s after a suggestion) |
 | `acoustic` | `kind` (`filler` or `prolongation`), `at_ms`, `confidence` | an event from the on-device detector |
 | `context` | `lines` | earlier conversation, as turns |
-| `reject` | `rejected` (every word rejected for this stall) | asks again, excluding them |
-| `ping` | | answered with `pong` |
+| `reject` | `rejected` (every word rejected for this stall) | asks again, excluding them; recorded as "no" |
+| `help` | | asks for a word now for the sentence so far (or the last turn), past the automatic triggers' gap; trigger `request` |
+| `accept` | `word` | the speaker said yes: the word completes the stalled sentence in the conversation record, and the search ends |
+| `heard` | `word` | the speaker tapped the card to hear it; recorded |
+| `ping` | | answered with `pong`; also resets the idle timer, so a paused page sends one every 30 s |
 
 ## `/ws` messages, server to page
 
@@ -65,6 +68,8 @@ input, with `{"type":"session_end","reason":"time"|"idle"}` before the close.
 | `prediction` | `fragment`, `trigger`, `served` (`live`, `prefetch`, `prefetch-stale`, `reject`), `latency_ms`, `final`, `candidates` (`word`, `confidence`, at most three) |
 | `budget_exhausted` | today's model budget (or this session's) is spent; sent once in place of an empty card |
 | `session_end` | `reason`: `time` or `idle` |
+| `need_words` | a `help` arrived before anything was said |
+| `noted` | `action` (`accept` or `heard`), `word` (empty when there was nothing to accept) |
 | `pong` | |
 
 A streaming predictor sends the first word early as a prediction with

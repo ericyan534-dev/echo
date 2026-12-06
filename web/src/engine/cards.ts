@@ -84,3 +84,10 @@ export function sayNo(state: CardState): { state: CardState; rejected: string[] 
 export function dismiss(state: CardState): CardState {
   return { ...state, current: null, recent: retire(state), rejected: [], asking: false };
 }
+
+/** Take back a Yes: the card is open again, so No can ask for another word. */
+export function undoYes(state: CardState): CardState {
+  const cur = state.current;
+  if (!cur || cur.status !== "yes") return state;
+  return { ...state, current: { ...cur, status: "open" } };
+}

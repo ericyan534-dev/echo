@@ -27,6 +27,8 @@ export interface Clip {
   duration_ms: number;
   words: ClipWord[];
   transcript: string;
+  /** The word the recorded run ended on, for the resting card. */
+  found?: string;
 }
 
 export interface ReplayEvents extends ConnectionHandlers {
@@ -71,6 +73,7 @@ function decodeClip(clip: Clip): Promise<AudioBuffer> {
 export interface ReplayHandle {
   conn: Connection;
   driver: Driver;
+  setMuted(muted: boolean): void;
   stop(): void;
 }
 
@@ -155,6 +158,9 @@ export async function startReplay(
   return {
     conn,
     driver,
+    setMuted(muted: boolean) {
+      gain.gain.value = muted ? 0 : 1;
+    },
     stop() {
       finish();
       try {

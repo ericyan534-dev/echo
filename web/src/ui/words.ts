@@ -13,8 +13,8 @@ export function refusalText(r: Refusal, mode: "live" | "replay"): string {
       return "This connection has started many sessions in the last hour. Try again later.";
     case "offline":
       return mode === "live"
-        ? "Echo's server could not be reached. Check the connection and try again."
-        : "Echo's server could not be reached, so the example cannot run. Check the connection and try again.";
+        ? "Echo's server is out of reach right now. Check the connection and try again."
+        : "Echo's server is out of reach right now, and the example needs it. Check the connection and try again.";
   }
 }
 
@@ -27,7 +27,7 @@ export function endingText(e: Ending, minutes: number): string {
     case "budget":
       return "Today's demonstration budget is used up, so live listening opens again tomorrow. The recorded examples still work.";
     case "lost":
-      return "The connection to Echo dropped. The words on screen are still here; reconnect to keep going.";
+      return "The connection to Echo dropped. Your words stay on screen; start again to carry on.";
     case "closed":
       return "Echo has stopped listening.";
   }

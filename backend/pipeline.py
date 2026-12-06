@@ -109,6 +109,15 @@ class EchoPipeline:
         self._rejected_this_stall: list[str] = []
         self._reject_inflight = False  # serialize rapid double-rejects
 
+        # What the speaker said about each suggestion, in order: (word,
+        # outcome) with outcome "yes", "no" or "heard". Lives and dies with
+        # the session; it shapes later predictions through the conversation.
+        self.feedback: list[tuple[str, str]] = []
+        # The last Yes, kept so it can be undone: (word, fragment, trigger, sentence).
+        self._accepted: tuple[str, str, str, str] | None = None
+        # The visitor's "My words", sent by the page; hints only, never stored.
+        self.user_hints: list[str] = []
+
     async def run(self, stream: AsyncIterator) -> None:
         async for item in stream:
             await self.handle(item)
@@ -297,10 +306,16 @@ class EchoPipeline:
         call site byte-identical when the feature is off/inactive -- the
         same backward-compatible-extension approach `excluded` uses. Shared
         by both the live predict path and the shadow prefetch path so the
-        prefetch cache benefits from the same hint the live call would get."""
-        if not self.entity_memory:
-            return {}
-        entities = self._entity_tracker.out_of_window(self.conversation.turns, self.context_turns)
+        prefetch cache benefits from the same hint the live call would get.
+
+        The visitor's own "My words" (user_hints) are always included: they
+        are names and things the speaker told Echo about, so they belong in
+        every request the same way an earlier mention does."""
+        entities = (self._entity_tracker.out_of_window(self.conversation.turns, self.context_turns)
+                    if self.entity_memory else [])
+        for hint in self.user_hints:
+            if hint.lower() not in {e.lower() for e in entities}:
+                entities.append(hint)
         # Never hint a word the speaker rejected this stall: an entity line
         # saying "mentioned earlier: X" alongside "do NOT suggest: X" is a
         # contradictory prompt, and for the mock/lookup paths the raw entity
@@ -394,6 +409,64 @@ class EchoPipeline:
                     served="live", final=False))
         return candidates
 
+    # --- on request and feedback -------------------------------------------
+    async def request_help(self) -> Prediction | None:
+        """The speaker (or a partner) asked for a word. Predict for the
+        sentence so far right away, past the automatic triggers' debounce and
+        gap; with nothing said yet this turn, use the last finished turn."""
+        fragment = self.detector.fragment
+        if not fragment.strip() and self.conversation.turns:
+            fragment = self.conversation.turns[-1]
+        if not fragment.strip():
+            return None
+        event = StallEvent(fragment=fragment, trigger="request", at_ms=0,
+                           already_served=self.detector.served_this_turn())
+        return await self._predict(event)
+
+    def accept(self, word: str) -> bool:
+        """The speaker confirmed a word. It completes the sentence they were
+        saying, which goes into the conversation record (so later
+        predictions and the entity memory see it), and the search is over."""
+        word = str(word).strip()
+        if not word or self._last_stall_fragment is None:
+            return False
+        sentence = f"{self._last_stall_fragment} {word}".strip()
+        self.conversation.add_turn(sentence)
+        self.feedback.append((word, "yes"))
+        self._accepted = (word, self._last_stall_fragment, self._last_stall_trigger, sentence)
+        self.detector.reset()
+        self._invalidate_shadow()
+        self._last_stall_fragment = None
+        self._rejected_this_stall = []
+        return True
+
+    def unaccept(self, word: str) -> bool:
+        """Take back the last Yes: the completed sentence leaves the
+        conversation record, the Yes leaves the feedback, and the search is
+        open again so No can ask for another word."""
+        word = str(word).strip()
+        last = self._accepted
+        if not last or last[0] != word:
+            return False
+        _, fragment, trigger, sentence = last
+        if self.conversation.turns and self.conversation.turns[-1] == sentence:
+            self.conversation.turns.pop()
+        for i in range(len(self.feedback) - 1, -1, -1):
+            if self.feedback[i] == (word, "yes"):
+                del self.feedback[i]
+                break
+        self._last_stall_fragment = fragment
+        self._last_stall_trigger = trigger
+        self._rejected_this_stall = []
+        self._accepted = None
+        return True
+
+    def note_heard(self, word: str) -> None:
+        """The speaker tapped a card to hear it."""
+        word = str(word).strip()
+        if word:
+            self.feedback.append((word, "heard"))
+
     # --- reject path --------------------------------------------------------
     async def reject(self, rejected: list[str]) -> Prediction | None:
         """The speaker rejected served word(s): re-predict for the last served
@@ -413,6 +486,7 @@ class EchoPipeline:
                 w = str(w).strip()
                 if w and w not in self._rejected_this_stall:
                     self._rejected_this_stall.append(w)
+                    self.feedback.append((w, "no"))
             t0 = time.perf_counter()
             try:
                 candidates = await asyncio.wait_for(

@@ -23,4 +23,4 @@ ENV ECHO_ENV=production PORT=8080
 EXPOSE 8080
 HEALTHCHECK --interval=30s --timeout=3s CMD python -c "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8080/healthz').status == 200 else 1)"
 CMD ["uvicorn", "backend.app:create_app", "--factory", "--host", "0.0.0.0", "--port", "8080", \
-     "--proxy-headers", "--forwarded-allow-ips", "*", "--ws-max-size", "65536", "--no-server-header", "--no-access-log"]
+     "--proxy-headers", "--forwarded-allow-ips", "*", "--ws-max-size", "300000", "--no-server-header", "--no-access-log"]

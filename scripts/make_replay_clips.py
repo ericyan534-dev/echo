@@ -40,7 +40,7 @@ CLIPS = [
     {
         "id": "holiday",
         "title": "A trip",
-        "cue": "An um that the transcript never shows",
+        "cue": "An “um” that only the sound reveals",
         "context": ["You said you are going to Japan next month. Where exactly?"],
         "segments": [("say", "We are flying into the biggest city, it's"),
                      ("quiet", 250), ("filler", "ummm"), ("quiet", 2200)],

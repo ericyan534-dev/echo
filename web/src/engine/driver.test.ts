@@ -39,3 +39,24 @@ describe("Driver", () => {
     expect(sent).toEqual([{ type: "acoustic", kind: "filler", at_ms: 900, confidence: 0.9 }]);
   });
 });
+
+describe("Driver, on request and feedback", () => {
+  it("sends typed words spaced like speech, then help, accept and heard", () => {
+    const sent: ClientMsg[] = [];
+    const d = new Driver({ send: (m) => sent.push(m) });
+    d.typed(["I", "made", "toast"], 10000);
+    d.help();
+    d.accept("toaster");
+    d.heard("toaster");
+    expect(sent.slice(0, 3)).toEqual([
+      { type: "word", text: "I", start_ms: 9150, end_ms: 9400 },
+      { type: "word", text: "made", start_ms: 9450, end_ms: 9700 },
+      { type: "word", text: "toast", start_ms: 9750, end_ms: 10000 },
+    ]);
+    expect(sent.slice(3)).toEqual([
+      { type: "help" },
+      { type: "accept", word: "toaster" },
+      { type: "heard", word: "toaster" },
+    ]);
+  });
+});

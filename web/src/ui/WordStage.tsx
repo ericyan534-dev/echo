@@ -1,4 +1,7 @@
+import { useState } from "preact/hooks";
+import { photoFor, useMedia } from "./media";
 import type { Card, CardState } from "../engine/cards";
+import { firstSound } from "../engine/cue";
 import { Check, Cross, Speaker } from "./icons";
 
 /** Colour a card the way a communication board colours a cell: names and
@@ -9,6 +12,10 @@ export function tint(word: string): "name" | "thing" {
 
 interface Props {
   cards: CardState;
+  /** A word to show at rest, before anything has played. */
+  preview?: string;
+  /** "first-sound" shows only the start of each new word until it is tapped. */
+  hint?: "first-sound" | "word" | "spoken";
   waitingLabel: string;
   onHear(word: string): void;
   onYes(): void;
@@ -16,13 +23,28 @@ interface Props {
   onChoose(word: string): void;
 }
 
-export function WordStage({ cards, waitingLabel, onHear, onYes, onNo, onChoose }: Props) {
+export function WordStage({ cards, preview, hint = "word", waitingLabel, onHear, onYes, onNo, onChoose }: Props) {
   const card = cards.current;
   return (
     <div class="stage">
       <div class="stage-main" aria-live="polite" aria-atomic="true">
         {card ? (
-          <MainCard card={card} asking={cards.asking} onHear={onHear} />
+          <MainCard key={card.id} card={card} asking={cards.asking} onHear={onHear} cueFirst={hint === "first-sound"} />
+        ) : preview ? (
+          <button
+            type="button"
+            class={`card card-preview tint-${tint(preview)}`}
+            onClick={() => onHear(preview)}
+            aria-label={`${preview}. Tap to hear it.`}
+          >
+            <span class="card-label">The word Echo found in this example</span>
+            <span class="card-word" style={{ "--len": Math.max(5, preview.length) }}>
+              {preview}
+            </span>
+            <span class="card-hear">
+              <Speaker /> Tap to hear it
+            </span>
+          </button>
         ) : (
           <div class="card card-empty">
             <p class="card-wait">{waitingLabel}</p>
@@ -42,7 +64,7 @@ export function WordStage({ cards, waitingLabel, onHear, onYes, onNo, onChoose }
       {card && card.status === "open" ? (
         <div class="answer" role="group" aria-label="Is this the word?">
           <button type="button" class="btn btn-yes" onClick={onYes}>
-            <Check /> <span>Yes, that's it</span>
+            <Check /> <span>Yes, that’s it</span>
           </button>
           <button type="button" class="btn btn-no" onClick={onNo} disabled={cards.asking}>
             <Cross /> <span>{cards.asking ? "Thinking again" : "No, try again"}</span>
@@ -67,9 +89,34 @@ export function WordStage({ cards, waitingLabel, onHear, onYes, onNo, onChoose }
   );
 }
 
-function MainCard({ card, asking, onHear }: { card: Card; asking: boolean; onHear(w: string): void }) {
+function MainCard({ card, asking, onHear, cueFirst }: {
+  card: Card;
+  asking: boolean;
+  onHear(w: string): void;
+  cueFirst: boolean;
+}) {
+  useMedia();
+  // The cueing ladder: the first sound, then the whole word, then the word aloud.
+  const [shown, setShown] = useState(!cueFirst || card.status !== "open");
+  if (!shown) {
+    const cue = firstSound(card.word);
+    return (
+      <button
+        type="button"
+        class={`card tint-${tint(card.word)}`}
+        onClick={() => setShown(true)}
+        aria-label={`It starts with ${cue}. Tap to see the whole word.`}
+      >
+        <span class="card-label">It starts with</span>
+        <span class="card-word" style={{ "--len": 5 }}>
+          {cue}…
+        </span>
+        <span class="card-hear">Tap to see the whole word</span>
+      </button>
+    );
+  }
   const label =
-    card.status === "yes" ? "The word" : card.status === "no" ? "Echo has no other guess for this one" : "Echo's guess";
+    card.status === "yes" ? "The word" : card.status === "no" ? "Echo has run out of guesses for this one" : "Echo’s guess";
   return (
     <button
       type="button"
@@ -78,8 +125,11 @@ function MainCard({ card, asking, onHear }: { card: Card; asking: boolean; onHea
       onClick={() => onHear(card.word)}
       aria-label={`${card.word}. Tap to hear it.`}
     >
+      {photoFor(card.word) ? <img class="card-photo" src={photoFor(card.word)} alt="" /> : null}
       <span class="card-label">{label}</span>
-      <span class="card-word">{card.word}</span>
+      <span class="card-word" style={{ "--len": Math.max(5, card.word.length) }}>
+        {card.word}
+      </span>
       <span class="card-hear">
         <Speaker /> Tap to hear it
       </span>

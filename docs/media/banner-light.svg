@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="260" viewBox="0 0 1200 260" role="img" aria-labelledby="t">
+<title id="t">Echo, a word-finding aid built for aphasia. The speaker says "I made some toast in the" and stops; Echo shows the word toaster.</title>
+<defs><pattern id="g" width="32" height="32" patternUnits="userSpaceOnUse"><path d="M32 0H0V32" fill="none" stroke="#dfe4ea" stroke-width="1"/></pattern></defs><rect width="1200" height="260" rx="22" fill="#eef1f4"/><rect width="1200" height="260" rx="22" fill="url(#g)"/>
+<rect x="56" y="62" width="64" height="64" rx="15" fill="#ffd84d"/>
+<rect x="56" y="118" width="64" height="8" rx="4" fill="#14181d" fill-opacity=".18"/>
+<text x="88" y="107" text-anchor="middle" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-weight="800" font-size="38" fill="#14181d">E</text>
+<text x="140" y="112" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-weight="800" font-size="56" fill="#14181d">Echo</text>
+<text x="58" y="170" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="24" fill="#47515c">A word-finding aid built for aphasia</text>
+<text x="58" y="206" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="20" fill="#47515c">echo.liqianyan.com</text>
+<text x="640" y="74" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="20" font-weight="700" fill="#47515c">The speaker</text>
+<text x="770" y="74" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="26" font-weight="700" fill="#14181d">I made some toast in the …</text>
+<rect x="640" y="100" width="500" height="122" rx="20" fill="#f9b46b"/>
+<rect x="640" y="210" width="500" height="12" rx="6" fill="#14181d" fill-opacity=".16"/>
+<text x="666" y="132" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-weight="700" font-size="18" fill="#14181d">Echo’s guess</text>
+<text x="664" y="196" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-weight="800" font-size="62" letter-spacing="-1" fill="#14181d">toaster</text>
+<g transform="translate(940 166)" fill="none" stroke="#14181d" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+<path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M15.5 9a4 4 0 0 1 0 6"/><path d="M18 6.5a7.5 7.5 0 0 1 0 11"/></g>
+<text x="970" y="186" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-weight="700" font-size="18" fill="#14181d">Tap to hear it</text>
+</svg>

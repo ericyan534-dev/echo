@@ -161,11 +161,34 @@ async function guarded(request: Request, env: Env, url: URL): Promise<Response> 
   }
 }
 
+/** A path that names a file: it has an extension or sits under /assets/. */
+export const looksLikeFile = (path: string): boolean => path.startsWith("/assets/") || /\.[A-Za-z0-9]+$/.test(path);
+
+/** The static app. An app route (no extension) that is not a file gets the
+ * app's page, as before. A path that names a file and does not exist gets a
+ * plain 404, never the page: a browser asking for an old build file during a
+ * deploy must not receive HTML it would treat as script or style. HTML goes
+ * out with its charset. */
+async function serveApp(request: Request, env: Env, url: URL): Promise<Response> {
+  const res = await env.ASSETS.fetch(request);
+  const type = res.headers.get("content-type") ?? "";
+  if (!type.startsWith("text/html")) return res;
+  if (looksLikeFile(url.pathname) && !url.pathname.endsWith(".html")) {
+    return new Response("Not found\n", {
+      status: 404,
+      headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store", "x-content-type-options": "nosniff" },
+    });
+  }
+  const headers = new Headers(res.headers);
+  headers.set("content-type", "text/html; charset=utf-8");
+  headers.set("cache-control", "public, max-age=0, must-revalidate");
+  return new Response(res.body, { status: res.status, statusText: res.statusText, headers });
+}
+
 export default {
   async fetch(request, env): Promise<Response> {
     const url = new URL(request.url);
-    // Paths that reach the Worker but are not part of the API fall through to the static assets.
     const isApi = url.pathname.startsWith("/api/") || parseAllow(env.ALLOW).some((rule) => pathMatches(rule, url.pathname));
-    return isApi ? guarded(request, env, url) : env.ASSETS.fetch(request);
+    return isApi ? guarded(request, env, url) : serveApp(request, env, url);
   },
 } satisfies ExportedHandler<Env>;
