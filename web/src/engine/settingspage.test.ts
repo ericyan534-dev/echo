@@ -11,12 +11,12 @@ beforeEach(() => localStorage.clear());
 describe("plain microphone list", () => {
   it("puts this device's microphone first and leaves out the browser's aliases", () => {
     const { choices, namesHidden } = micChoices([
-      { deviceId: "default", label: "Default - MacBook Microphone" },
-      { deviceId: "a1", label: "MacBook Microphone" },
-      { deviceId: "communications", label: "Communications" },
-      { deviceId: "b2", label: "USB headset" },
+      { deviceId: "default", label: "Default - MacBook Microphone", groupId: "g1" },
+      { deviceId: "a1", label: "MacBook Microphone", groupId: "g1" },
+      { deviceId: "communications", label: "Communications", groupId: "g3" },
+      { deviceId: "b2", label: "USB headset", groupId: "g2" },
     ]);
-    expect(choices.map((c) => c.label)).toEqual(["This device’s microphone", "MacBook Microphone", "USB headset"]);
+    expect(choices.map((c) => c.label)).toEqual(["This device’s microphone", "USB headset"]);
     expect(choices[0].id).toBe("");
     expect(namesHidden).toBe(false);
   });
