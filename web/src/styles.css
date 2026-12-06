@@ -1794,3 +1794,22 @@ h2.no-print {
     flex: 1 1 100%;
   }
 }
+
+/* ---- phrase groups ---- */
+
+.phrase-groups {
+  margin-top: 28px;
+}
+.phrase-edit {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.group-edit {
+  display: grid;
+  gap: 16px;
+  margin-top: 20px;
+  padding: 16px 18px;
+  border-radius: var(--r-big);
+  border: 2px dashed var(--line);
+}

@@ -138,3 +138,7 @@ export const Lock = ({ size = 24 }: P) =>
 
 export const Unlock = ({ size = 24 }: P) =>
   base(size, [<rect key="a" x="5" y="10.5" width="14" height="10" rx="2" />, <path key="b" d="M8 10.5V7.5a4 4 0 0 1 7.6-1.7" />]);
+
+export const Earlier = ({ size = 24 }: P) => base(size, <path d="M6 15l6-6 6 6" />);
+
+export const Later = ({ size = 24 }: P) => base(size, <path d="M6 9l6 6 6-6" />);

@@ -1,5 +1,6 @@
 import { useState } from "preact/hooks";
-import { cardShown, quickPhrases, readCard, readPhrases } from "../engine/phrases";
+import { quickOf, readBook } from "../engine/phrasebook";
+import { cardShown, quickPhrases, readCard } from "../engine/phrases";
 import { showFullScreen } from "./showStore";
 import { IdCard, Speaker } from "./icons";
 import { speak } from "./speak";
@@ -8,7 +9,7 @@ import { speak } from "./speak";
  * so nothing means leaving the conversation. */
 export function QuickPhrases({ rate, onMore }: { rate: number; onMore(): void }) {
   const [said, setSaid] = useState("");
-  const phrases = quickPhrases(readPhrases());
+  const phrases = quickPhrases(quickOf(readBook()));
   return (
     <section class="quick" aria-labelledby="quick-title">
       <div class="quick-head">

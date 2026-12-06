@@ -1,37 +1,45 @@
 import { useState } from "preact/hooks";
 import {
-  addPhrase,
-  cardShown,
-  cardSpeech,
-  readCard,
-  readPhrases,
-  saveCard,
-  savePhrases,
-  type MyCard,
-} from "../engine/phrases";
+  addGroup,
+  addTo,
+  MAX_GROUPS,
+  moveGroup,
+  movePhrase,
+  readBook,
+  removeFrom,
+  removeGroup,
+  saveBook,
+  type Book,
+} from "../engine/phrasebook";
+import { cardShown, cardSpeech, readCard, saveCard, type MyCard } from "../engine/phrases";
 import { showFullScreen } from "./showStore";
-import { IdCard, Pencil, Plus, Speaker, Trash } from "./icons";
+import { Earlier, IdCard, Later, Pencil, Plus, Speaker, Trash } from "./icons";
 import type { Settings } from "./settings";
 import { LockBar } from "./Lock";
 import { speak } from "./speak";
 
 export function Phrases({ settings, patch }: { settings: Settings; patch(p: Partial<Settings>): void }) {
   const locked = settings.locked;
-  const [phrases, setPhrases] = useState<string[]>(readPhrases);
+  const [book, setBook] = useState<Book>(readBook);
+  const [groupId, setGroupId] = useState("quick");
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState("");
   const [said, setSaid] = useState("");
+  const [newGroup, setNewGroup] = useState("");
   const [editCard, setEditCard] = useState(false);
   const [card, setCard] = useState<MyCard>(readCard);
 
-  const update = (next: string[]) => {
-    setPhrases(next);
-    savePhrases(next);
+  const group = book.find((g) => g.id === groupId) ?? book[0];
+  const index = book.indexOf(group);
+  const update = (next: Book) => {
+    setBook(next);
+    saveBook(next);
   };
   const say = (text: string) => {
     setSaid(text);
     speak(text, settings.voiceRate);
   };
+  const typed = draft.trim();
 
   return (
     <main class="page listen" id="main">
@@ -48,7 +56,7 @@ export function Phrases({ settings, patch }: { settings: Settings; patch(p: Part
         class="type-say"
         onSubmit={(e) => {
           e.preventDefault();
-          if (draft.trim()) say(draft.trim());
+          if (typed) say(typed);
         }}
       >
         <label class="field">
@@ -57,46 +65,113 @@ export function Phrases({ settings, patch }: { settings: Settings; patch(p: Part
             onInput={(e) => setDraft((e.target as HTMLInputElement).value)} />
         </label>
         <div class="type-say-actions">
-          <button type="submit" class="btn btn-primary" disabled={!draft.trim()}>
+          <button type="submit" class="btn btn-primary" disabled={!typed}>
             <Speaker /> <span>Say it</span>
           </button>
-          {!locked && draft.trim() && said === draft.trim() && !phrases.includes(draft.trim()) ? (
-            <button type="button" class="btn btn-quiet" onClick={() => update(addPhrase(phrases, draft))}>
-              <Plus /> <span>Keep as a phrase</span>
+          {!locked && typed && said === typed && !group.phrases.includes(typed) ? (
+            <button type="button" class="btn btn-quiet" onClick={() => update(addTo(book, group.id, typed))}>
+              <Plus /> <span>Keep in {group.name}</span>
             </button>
           ) : null}
         </div>
       </form>
 
+      <div class="kind-tabs phrase-groups" role="group" aria-label="Phrase groups">
+        {book.map((g) => (
+          <button key={g.id} type="button" class="kind-tab" aria-pressed={g.id === group.id} onClick={() => setGroupId(g.id)}>
+            {g.name} <span class="kind-count">{g.phrases.length}</span>
+          </button>
+        ))}
+      </div>
+
       <div class="section-head">
-        <h2>My phrases</h2>
+        <h2>{group.name}</h2>
         {!locked ? (
           <button type="button" class="btn btn-quiet btn-small" aria-pressed={editing} onClick={() => setEditing(!editing)}>
             <Pencil size={20} /> <span>{editing ? "Done" : "Edit"}</span>
           </button>
         ) : null}
       </div>
+      {group.id === "quick" ? <p class="fine">The first four are on Listen.</p> : null}
 
-      {phrases.length ? (
+      {group.phrases.length ? (
         <ul class="phrase-grid">
-          {phrases.map((p) => (
+          {group.phrases.map((p, i) => (
             <li key={p}>
               <button type="button" class={`phrase${said === p ? " is-said" : ""}`} onClick={() => say(p)}>
                 <Speaker size={22} />
                 <span>{p}</span>
               </button>
               {editing && !locked ? (
-                <button type="button" class="btn btn-quiet btn-small phrase-remove" aria-label={`Remove “${p}”`}
-                  onClick={() => update(phrases.filter((x) => x !== p))}>
-                  <Trash size={20} /> <span>Remove</span>
-                </button>
+                <div class="phrase-edit">
+                  <button type="button" class="btn btn-quiet btn-small" disabled={i === 0} aria-label={`Move “${p}” earlier`}
+                    onClick={() => update(movePhrase(book, group.id, p, -1))}>
+                    <Earlier size={20} /> <span>Earlier</span>
+                  </button>
+                  <button type="button" class="btn btn-quiet btn-small" disabled={i === group.phrases.length - 1}
+                    aria-label={`Move “${p}” later`} onClick={() => update(movePhrase(book, group.id, p, 1))}>
+                    <Later size={20} /> <span>Later</span>
+                  </button>
+                  <button type="button" class="btn btn-quiet btn-small" aria-label={`Remove “${p}”`}
+                    onClick={() => update(removeFrom(book, group.id, p))}>
+                    <Trash size={20} /> <span>Remove</span>
+                  </button>
+                </div>
               ) : null}
             </li>
           ))}
         </ul>
       ) : (
-        <p class="empty-state">Your phrases are empty for now. Type one above, say it, then keep it.</p>
+        <p class="empty-state">{group.name} is empty for now. Type a phrase above, say it, then keep it here.</p>
       )}
+
+      {editing && !locked ? (
+        <div class="group-edit">
+          {index > 0 ? (
+            <div class="actions">
+              <button type="button" class="btn btn-quiet btn-small" disabled={index <= 1}
+                onClick={() => update(moveGroup(book, group.id, -1))}>
+                <Earlier size={20} /> <span>Move {group.name} earlier</span>
+              </button>
+              <button type="button" class="btn btn-quiet btn-small" disabled={index === book.length - 1}
+                onClick={() => update(moveGroup(book, group.id, 1))}>
+                <Later size={20} /> <span>Move {group.name} later</span>
+              </button>
+              {group.own ? (
+                <button type="button" class="btn btn-quiet btn-small" onClick={() => {
+                  update(removeGroup(book, group.id));
+                  setGroupId("quick");
+                }}>
+                  <Trash size={20} /> <span>Remove the group {group.name}</span>
+                </button>
+              ) : null}
+            </div>
+          ) : null}
+          {book.length < MAX_GROUPS ? (
+            <form
+              class="setup-name"
+              onSubmit={(e) => {
+                e.preventDefault();
+                const next = addGroup(book, newGroup);
+                if (next !== book) {
+                  update(next);
+                  setGroupId(next[next.length - 1].id);
+                  setNewGroup("");
+                }
+              }}
+            >
+              <label class="field">
+                <span>A new group</span>
+                <input type="text" value={newGroup} maxLength={30} autoComplete="off"
+                  onInput={(e) => setNewGroup((e.target as HTMLInputElement).value)} />
+              </label>
+              <button type="submit" class="btn btn-quiet" disabled={!newGroup.trim()}>
+                <Plus /> <span>Add group</span>
+              </button>
+            </form>
+          ) : null}
+        </div>
+      ) : null}
 
       <div class="section-head">
         <h2>My card</h2>

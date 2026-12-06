@@ -1,7 +1,8 @@
 /** One file holding everything Echo keeps on this device, so a family member
  * can set up a second phone or keep a copy. */
 import { normalizeMyWords } from "./mywords";
-import { DEFAULT_CARD, DEFAULT_PHRASES, normalizeCard, normalizePhrases } from "./phrases";
+import { migrateFlat, normalizeBook, ownPhraseCount, readBook } from "./phrasebook";
+import { DEFAULT_CARD, normalizeCard } from "./phrases";
 import { normalizePractice } from "./practice";
 
 export const BACKUP_FORMAT = "echo-backup";
@@ -9,6 +10,7 @@ const KEYS = {
   settings: "echo.settings.v1",
   myWords: "echo.mywords.v1",
   phrases: "echo.phrases.v1",
+  phrasebook: "echo.phrasebook.v1",
   card: "echo.card.v1",
   history: "echo.history.v1",
   practice: "echo.practice.v1",
@@ -20,7 +22,9 @@ export interface Backup {
   savedAt: string;
   settings: unknown;
   myWords: unknown;
-  phrases: unknown;
+  /** Older backups: one flat list. Newer ones carry the phrasebook instead. */
+  phrases?: unknown;
+  phrasebook?: unknown;
   card: unknown;
   history: unknown;
   practice?: unknown;
@@ -42,7 +46,7 @@ export function makeBackup(store: Storage = localStorage, now = new Date()): Bac
     savedAt: now.toISOString(),
     settings: parse(store, KEYS.settings),
     myWords: parse(store, KEYS.myWords),
-    phrases: parse(store, KEYS.phrases),
+    phrasebook: readBook(store),
     card: parse(store, KEYS.card),
     history: parse(store, KEYS.history),
     practice: parse(store, KEYS.practice),
@@ -69,14 +73,22 @@ export function restoreBackup(text: string, store: Storage = localStorage): Rest
   }
   if (!data || data.format !== BACKUP_FORMAT) throw new Error("This file is something other than an Echo backup.");
   const words = normalizeMyWords(data.myWords);
-  const phrases = data.phrases === null || data.phrases === undefined ? null : normalizePhrases(data.phrases);
+  const book =
+    data.phrasebook !== undefined && data.phrasebook !== null
+      ? normalizeBook(data.phrasebook)
+      : data.phrases !== undefined && data.phrases !== null
+        ? migrateFlat(data.phrases)
+        : null;
   const history = Array.isArray(data.history)
     ? data.history.filter(
         (e) => e && typeof e.word === "string" && typeof e.at === "number" && ["found", "no", "none"].includes(e.outcome),
       )
     : [];
   store.setItem(KEYS.myWords, JSON.stringify(words));
-  if (phrases) store.setItem(KEYS.phrases, JSON.stringify(phrases));
+  if (book) {
+    store.setItem(KEYS.phrasebook, JSON.stringify(book));
+    store.removeItem(KEYS.phrases);
+  }
   store.setItem(KEYS.history, JSON.stringify(history.slice(0, 200)));
   const practice = normalizePractice(data.practice);
   store.setItem(KEYS.practice, JSON.stringify(practice));
@@ -84,7 +96,7 @@ export function restoreBackup(text: string, store: Storage = localStorage): Rest
   if (hasCard) store.setItem(KEYS.card, JSON.stringify(normalizeCard(data.card)));
   const hasSettings = !!data.settings && typeof data.settings === "object";
   if (hasSettings) store.setItem(KEYS.settings, JSON.stringify(data.settings));
-  return { myWords: words.length, phrases: phrases?.length ?? 0, history: history.length, practice: practice.length, card: hasCard, settings: hasSettings };
+  return { myWords: words.length, phrases: book ? book.reduce((n, g) => n + g.phrases.length, 0) : 0, history: history.length, practice: practice.length, card: hasCard, settings: hasSettings };
 }
 
 /** When the last backup was saved, and what the lists looked like then, so
@@ -93,13 +105,12 @@ const MARK = "echo.lastbackup.v1";
 
 function fingerprint(store: Storage): { sig: string; size: number } {
   const words = normalizeMyWords(parse(store, KEYS.myWords));
-  const raw = parse(store, KEYS.phrases);
-  const phrases = raw === null ? [...DEFAULT_PHRASES] : normalizePhrases(raw);
+  const book = readBook(store);
   const cardRaw = parse(store, KEYS.card);
   const card = cardRaw ? normalizeCard(cardRaw) : DEFAULT_CARD;
-  const own = phrases.filter((p) => !DEFAULT_PHRASES.includes(p)).length;
+  const own = ownPhraseCount(book);
   const cardFilled = card.name || card.contactName || card.contactPhone || card.message !== DEFAULT_CARD.message ? 1 : 0;
-  const text = JSON.stringify([words, phrases, card]);
+  const text = JSON.stringify([words, book, card]);
   let h = 5381;
   for (let i = 0; i < text.length; i++) h = ((h * 33) ^ text.charCodeAt(i)) >>> 0;
   return { sig: h.toString(36), size: words.length + own + cardFilled };

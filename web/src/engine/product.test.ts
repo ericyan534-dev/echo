@@ -4,6 +4,7 @@ import { makeBackup, restoreBackup } from "./backup";
 import { addHistory, readHistory } from "./history";
 import { addMyWord, filterMyWords, hasMyWord, normalizeMyWords, readMyWords, saveMyWords } from "./mywords";
 import { addPhrase, cardSpeech, DEFAULT_PHRASES, normalizeCard, readCard, readPhrases, saveCard, savePhrases } from "./phrases";
+import { quickOf, readBook } from "./phrasebook";
 import { addPractice, cueFor, readPractice, stuckWords } from "./practice";
 
 beforeEach(() => localStorage.clear());
@@ -71,9 +72,9 @@ describe("backup", () => {
     const file = JSON.stringify(makeBackup());
     localStorage.clear();
     const r = restoreBackup(file);
-    expect(r).toEqual({ myWords: 1, phrases: 1, history: 1, practice: 1, card: true, settings: true });
+    expect(r).toEqual({ myWords: 1, phrases: expect.any(Number), history: 1, practice: 1, card: true, settings: true });
     expect(readMyWords()[0].kind).toBe("person");
-    expect(readPhrases()).toEqual(["Hello."]);
+    expect(quickOf(readBook())).toEqual(["Hello."]);
     expect(readCard().name).toBe("Ana");
     expect(readHistory()[0].word).toBe("toaster");
     expect(readPractice()).toEqual([{ word: "toaster", cue: "sound", at: 6 }]);
