@@ -85,9 +85,9 @@ export function App() {
       {route === "/listen" ? (
         <Listen settings={settings} onSettings={patch} onGo={go} />
       ) : route === "/phrases" ? (
-        <Phrases settings={settings} />
+        <Phrases settings={settings} patch={patch} />
       ) : route === "/words" ? (
-        <MyWords />
+        <MyWords settings={settings} patch={patch} />
       ) : route === "/history" ? (
         <History settings={settings} onGo={go} />
       ) : route === "/settings" ? (

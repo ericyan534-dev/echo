@@ -8,6 +8,7 @@ import { acousticModels } from "../engine/ort";
 import { Connection, fetchStatus, requestSession, type Ending } from "../engine/protocol";
 import { liveListeningSupported, ServerTranscriber, tokenize, WebSpeechTranscriber } from "../engine/transcriber";
 import type { Route } from "../app";
+import { micChoices } from "../engine/devices";
 import { listenHeading } from "../engine/listenstatus";
 import { Eye, Keyboard, Mic, Pause, Play, Plus, Search, Speaker, Stop, Undo } from "./icons";
 import { QuickPhrases } from "./QuickPhrases";
@@ -476,7 +477,7 @@ export function Listen({ settings, onSettings, onGo }: {
             >
               <Eye /> <span>Show the other person</span>
             </button>
-            {lastWord && !hasMyWord(mine, lastWord) ? (
+            {lastWord && !settings.locked && !hasMyWord(mine, lastWord) ? (
               <button type="button" class="btn btn-quiet" onClick={() => {
                 const next = addMyWord(mine, lastWord, "", /^[A-Z]/.test(lastWord) ? "person" : "other");
                 setMine(next);
@@ -543,10 +544,9 @@ export function Listen({ settings, onSettings, onGo }: {
             value={settings.microphone}
             onChange={(e) => onSettings({ microphone: (e.target as HTMLSelectElement).value })}
           >
-            <option value="">The computer’s default</option>
-            {mics.map((m, i) => (
-              <option key={m.deviceId} value={m.deviceId}>
-                {m.label || `Microphone ${i + 1}`}
+            {micChoices(mics).choices.map((m) => (
+              <option key={m.id} value={m.id}>
+                {m.label}
               </option>
             ))}
           </select>

@@ -1,7 +1,7 @@
 /** One file holding everything Echo keeps on this device, so a family member
  * can set up a second phone or keep a copy. */
 import { normalizeMyWords } from "./mywords";
-import { normalizeCard, normalizePhrases } from "./phrases";
+import { DEFAULT_CARD, DEFAULT_PHRASES, normalizeCard, normalizePhrases } from "./phrases";
 import { normalizePractice } from "./practice";
 
 export const BACKUP_FORMAT = "echo-backup";
@@ -85,4 +85,51 @@ export function restoreBackup(text: string, store: Storage = localStorage): Rest
   const hasSettings = !!data.settings && typeof data.settings === "object";
   if (hasSettings) store.setItem(KEYS.settings, JSON.stringify(data.settings));
   return { myWords: words.length, phrases: phrases?.length ?? 0, history: history.length, practice: practice.length, card: hasCard, settings: hasSettings };
+}
+
+/** When the last backup was saved, and what the lists looked like then, so
+ * Settings can say when they have changed since. */
+const MARK = "echo.lastbackup.v1";
+
+function fingerprint(store: Storage): { sig: string; size: number } {
+  const words = normalizeMyWords(parse(store, KEYS.myWords));
+  const raw = parse(store, KEYS.phrases);
+  const phrases = raw === null ? [...DEFAULT_PHRASES] : normalizePhrases(raw);
+  const cardRaw = parse(store, KEYS.card);
+  const card = cardRaw ? normalizeCard(cardRaw) : DEFAULT_CARD;
+  const own = phrases.filter((p) => !DEFAULT_PHRASES.includes(p)).length;
+  const cardFilled = card.name || card.contactName || card.contactPhone || card.message !== DEFAULT_CARD.message ? 1 : 0;
+  const text = JSON.stringify([words, phrases, card]);
+  let h = 5381;
+  for (let i = 0; i < text.length; i++) h = ((h * 33) ^ text.charCodeAt(i)) >>> 0;
+  return { sig: h.toString(36), size: words.length + own + cardFilled };
+}
+
+export function markBackedUp(store: Storage = localStorage, now = Date.now()): void {
+  try {
+    store.setItem(MARK, JSON.stringify({ at: now, sig: fingerprint(store).sig }));
+  } catch {
+    /* storage full or private mode */
+  }
+}
+
+export interface BackupStatus {
+  /** When the last backup was saved, or null. */
+  last: number | null;
+  /** True once there is something worth keeping that the last backup lacks. */
+  due: boolean;
+}
+
+/** A reminder is due when the person has three or more of their own words,
+ * phrases or card details and they have changed since the last backup. */
+export function backupStatus(store: Storage = localStorage): BackupStatus {
+  let mark: { at?: unknown; sig?: unknown } | null = null;
+  try {
+    mark = JSON.parse(store.getItem(MARK) ?? "null");
+  } catch {
+    mark = null;
+  }
+  const last = mark && typeof mark.at === "number" ? mark.at : null;
+  const { sig, size } = fingerprint(store);
+  return { last, due: size >= 3 && (!mark || mark.sig !== sig) };
 }

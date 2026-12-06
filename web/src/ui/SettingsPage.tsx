@@ -5,8 +5,10 @@ import { listMicrophones, startCapture, type Capture } from "../engine/capture";
 import { eraseEverything } from "../engine/history";
 import { acousticModels } from "../engine/ort";
 import { SpokenOutput } from "../engine/output";
-import { makeBackup, restoreBackup } from "../engine/backup";
-import { Download, Mic, Speaker, Stop, Trash, Upload } from "./icons";
+import { backupStatus, makeBackup, markBackedUp, restoreBackup } from "../engine/backup";
+import { micChoices } from "../engine/devices";
+import { Download, Lock, Mic, Speaker, Stop, Trash, Upload } from "./icons";
+import { Unlocker } from "./Lock";
 import { STEPS } from "../engine/practice";
 import { defaults, type Settings } from "./settings";
 
@@ -28,7 +30,7 @@ export function SettingsPage({ settings, patch }: { settings: Settings; patch(p:
     // Device names appear only after the browser has allowed the microphone once.
     const cap = await startCapture({ onFrame() {} });
     if (typeof cap === "string") {
-      setMicNote("The browser kept the microphone list private. Allow the microphone, then try again.");
+      setMicNote("The browser did not allow the microphone, so other microphones stay hidden. Allow it in the browser’s settings for this site, then try again.");
       return;
     }
     cap.stop();
@@ -133,26 +135,41 @@ export function SettingsPage({ settings, patch }: { settings: Settings; patch(p:
           </button>
         </fieldset>
         <fieldset>
-          <legend>Microphone</legend>
-          <label class="field">
-            <span>Listen with</span>
-            <select value={settings.microphone} onChange={(e) => patch({ microphone: (e.target as HTMLSelectElement).value })}>
-              <option value="">The device’s default</option>
-              {mics.filter((m) => m.deviceId && m.deviceId !== "default").map((m, i) => (
-                <option key={m.deviceId} value={m.deviceId}>
-                  {m.label || `Microphone ${i + 1}`}
-                </option>
-              ))}
-            </select>
-          </label>
-          <button type="button" class="btn btn-quiet btn-small" onClick={() => void findMicrophones()}>
-            <Mic size={20} /> <span>Show the microphones’ names</span>
-          </button>
+          <legend>Listen with</legend>
+          {micChoices(mics).choices.map((m) => (
+            <label key={m.id} class="choice">
+              <input type="radio" name="mic" checked={settings.microphone === m.id} onChange={() => patch({ microphone: m.id })} />
+              <span>{m.label}</span>
+            </label>
+          ))}
+          {micChoices(mics).namesHidden ? (
+            <button type="button" class="btn btn-quiet btn-small" onClick={() => void findMicrophones()}>
+              <Mic size={20} /> <span>Find other microphones</span>
+            </button>
+          ) : null}
           {micNote ? <p class="fine">{micNote}</p> : null}
         </fieldset>
       </div>
 
       <Calibration settings={settings} patch={patch} />
+
+      <section class="lock-settings" aria-labelledby="lock-title">
+        <h2 id="lock-title">Lock my lists</h2>
+        <p class="fine">
+          {settings.locked
+            ? "Phrases, My words and the card are locked. Hold the button, then confirm, to change them."
+            : "Stops phrases, My words and the card being changed by accident. Unlocking takes a long press and a confirm."}
+        </p>
+        <div class="actions">
+          {settings.locked ? (
+            <Unlocker onUnlock={() => patch({ locked: false })} />
+          ) : (
+            <button type="button" class="btn btn-quiet" onClick={() => patch({ locked: true })}>
+              <Lock /> <span>Lock my lists</span>
+            </button>
+          )}
+        </div>
+      </section>
 
       <Backup />
 
@@ -269,8 +286,11 @@ function Calibration({ settings, patch }: { settings: Settings; patch(p: Partial
   );
 }
 
+const savedOn = new Intl.DateTimeFormat(undefined, { dateStyle: "long" });
+
 function Backup() {
   const [note, setNote] = useState("");
+  const [status, setStatus] = useState(backupStatus);
   const fileRef = useRef<HTMLInputElement>(null);
 
   function save(): void {
@@ -283,12 +303,15 @@ function Backup() {
     a.click();
     a.remove();
     URL.revokeObjectURL(url);
+    markBackedUp();
+    setStatus(backupStatus());
     setNote("The backup file is in your downloads.");
   }
 
   async function restore(file: File): Promise<void> {
     try {
       const r = restoreBackup(await file.text());
+      markBackedUp();
       setNote(
         `Restored ${r.myWords} of My words, ${r.phrases} phrases and ${r.history} history entries${r.card ? ", and your card" : ""}. Reloading…`,
       );
@@ -302,6 +325,14 @@ function Backup() {
     <section class="backup" aria-labelledby="backup-title">
       <h2 id="backup-title">Backup</h2>
       <p class="fine">One file with My words, phrases, your card, history and settings, for another device or a family member.</p>
+      <p class={status.due ? "notice backup-due" : "backup-last"}>
+        {status.last ? `Last saved ${savedOn.format(new Date(status.last))}.` : "No backup saved on this device yet."}
+        {status.due
+          ? status.last
+            ? " My words, phrases or your card have changed since then; save a new file to keep them."
+            : " Save one to keep My words, phrases and your card."
+          : ""}
+      </p>
       <div class="actions">
         <button type="button" class="btn btn-quiet" onClick={save}>
           <Download /> <span>Save a backup file</span>

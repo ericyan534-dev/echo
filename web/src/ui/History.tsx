@@ -110,7 +110,7 @@ export function History({ settings, onGo }: { settings: Settings; onGo(r: Route)
                     <button type="button" class="btn btn-primary btn-small" onClick={() => setPractising(s)}>
                       <Mic size={20} /> <span>Practise this word</span>
                     </button>
-                    {hasMyWord(mine, s.word) ? (
+                    {settings.locked && !hasMyWord(mine, s.word) ? null : hasMyWord(mine, s.word) ? (
                       <span class="stuck-kept">
                         <Check size={20} /> In My words
                       </span>

@@ -11,12 +11,14 @@ import {
 } from "../engine/mywords";
 import { Plus, Search, Speaker, Trash } from "./icons";
 import { speak } from "./speak";
-import { readSettings } from "./settings";
+import { LockBar } from "./Lock";
+import type { Settings } from "./settings";
 
 /** The board colour of each kind: people yellow, places green, things orange. */
 const KIND_TINT: Record<Kind, string> = { person: "name", place: "doing", food: "thing", medicine: "thing", other: "none" };
 
-export function MyWords() {
+export function MyWords({ settings, patch }: { settings: Settings; patch(p: Partial<Settings>): void }) {
+  const locked = settings.locked;
   const [words, setWords] = useState<MyWord[]>(readMyWords);
   const [word, setWord] = useState("");
   const [note, setNote] = useState("");
@@ -34,7 +36,9 @@ export function MyWords() {
   return (
     <main class="page listen" id="main">
       <h1>My words</h1>
+      <LockBar settings={settings} patch={patch} />
 
+      {!locked ? (
       <form
         class="add-word"
         onSubmit={(e) => {
@@ -70,6 +74,7 @@ export function MyWords() {
           <Plus /> <span>Add</span>
         </button>
       </form>
+      ) : null}
 
       {words.length ? (
         <>
@@ -95,17 +100,19 @@ export function MyWords() {
             <ul class="my-words">
               {shown.map((w) => (
                 <li key={w.word} class={`cell my-word tint-${KIND_TINT[w.kind]}`}>
-                  <button type="button" class="my-word-say" onClick={() => speak(w.word, readSettings().voiceRate)}
+                  <button type="button" class="my-word-say" onClick={() => speak(w.word, settings.voiceRate)}
                     aria-label={`${w.word}. Tap to hear it.`}>
                     <span class="cell-word">{w.word}</span>
                     <span class="cell-hint">
                       <Speaker size={18} /> {w.note || KINDS.find((k) => k.kind === w.kind)?.label}
                     </span>
                   </button>
-                  <button type="button" class="btn btn-quiet btn-small" onClick={() => update(words.filter((x) => x.word !== w.word))}
-                    aria-label={`Remove ${w.word}`}>
-                    <Trash size={20} /> <span>Remove</span>
-                  </button>
+                  {!locked ? (
+                    <button type="button" class="btn btn-quiet btn-small" onClick={() => update(words.filter((x) => x.word !== w.word))}
+                      aria-label={`Remove ${w.word}`}>
+                      <Trash size={20} /> <span>Remove</span>
+                    </button>
+                  ) : null}
                 </li>
               ))}
             </ul>

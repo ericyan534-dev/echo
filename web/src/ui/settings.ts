@@ -16,6 +16,8 @@ export interface Settings {
   /** Which cues practice offers, and whether it starts from the least help or the most. */
   practiceCues: Step[];
   practiceOrder: "least" | "most";
+  /** Phrases, My words and the card cannot be changed until a family member unlocks them. */
+  locked: boolean;
 }
 
 const KEY = "echo.settings.v1";
@@ -29,6 +31,7 @@ export const defaults: Settings = {
   pauseMs: 1300,
   practiceCues: [...STEPS],
   practiceOrder: "least",
+  locked: false,
 };
 
 export function readSettings(store: Storage = localStorage): Settings {
@@ -40,6 +43,7 @@ export function readSettings(store: Storage = localStorage): Settings {
     if (saved.speakAutomatically && !saved.hint) merged.hint = "spoken";
     delete (merged as { speakAutomatically?: boolean }).speakAutomatically;
     merged.practiceCues = normalizeCues(merged.practiceCues);
+    merged.locked = merged.locked === true;
     if (merged.practiceOrder !== "most") merged.practiceOrder = "least";
     merged.pauseMs = Math.min(4000, Math.max(800, Number(merged.pauseMs) || defaults.pauseMs));
     return merged;

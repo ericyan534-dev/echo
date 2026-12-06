@@ -12,9 +12,11 @@ import {
 import { showFullScreen } from "./showStore";
 import { IdCard, Pencil, Plus, Speaker, Trash } from "./icons";
 import type { Settings } from "./settings";
+import { LockBar } from "./Lock";
 import { speak } from "./speak";
 
-export function Phrases({ settings }: { settings: Settings }) {
+export function Phrases({ settings, patch }: { settings: Settings; patch(p: Partial<Settings>): void }) {
+  const locked = settings.locked;
   const [phrases, setPhrases] = useState<string[]>(readPhrases);
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState("");
@@ -34,6 +36,7 @@ export function Phrases({ settings }: { settings: Settings }) {
   return (
     <main class="page listen" id="main">
       <h1>Phrases</h1>
+      <LockBar settings={settings} patch={patch} />
 
       <div class="actions phrase-top">
         <button type="button" class="btn btn-primary btn-big" onClick={() => showFullScreen(cardShown(card))}>
@@ -57,7 +60,7 @@ export function Phrases({ settings }: { settings: Settings }) {
           <button type="submit" class="btn btn-primary" disabled={!draft.trim()}>
             <Speaker /> <span>Say it</span>
           </button>
-          {draft.trim() && said === draft.trim() && !phrases.includes(draft.trim()) ? (
+          {!locked && draft.trim() && said === draft.trim() && !phrases.includes(draft.trim()) ? (
             <button type="button" class="btn btn-quiet" onClick={() => update(addPhrase(phrases, draft))}>
               <Plus /> <span>Keep as a phrase</span>
             </button>
@@ -67,9 +70,11 @@ export function Phrases({ settings }: { settings: Settings }) {
 
       <div class="section-head">
         <h2>My phrases</h2>
-        <button type="button" class="btn btn-quiet btn-small" aria-pressed={editing} onClick={() => setEditing(!editing)}>
-          <Pencil size={20} /> <span>{editing ? "Done" : "Edit"}</span>
-        </button>
+        {!locked ? (
+          <button type="button" class="btn btn-quiet btn-small" aria-pressed={editing} onClick={() => setEditing(!editing)}>
+            <Pencil size={20} /> <span>{editing ? "Done" : "Edit"}</span>
+          </button>
+        ) : null}
       </div>
 
       {phrases.length ? (
@@ -80,7 +85,7 @@ export function Phrases({ settings }: { settings: Settings }) {
                 <Speaker size={22} />
                 <span>{p}</span>
               </button>
-              {editing ? (
+              {editing && !locked ? (
                 <button type="button" class="btn btn-quiet btn-small phrase-remove" aria-label={`Remove “${p}”`}
                   onClick={() => update(phrases.filter((x) => x !== p))}>
                   <Trash size={20} /> <span>Remove</span>
@@ -95,11 +100,13 @@ export function Phrases({ settings }: { settings: Settings }) {
 
       <div class="section-head">
         <h2>My card</h2>
-        <button type="button" class="btn btn-quiet btn-small" aria-expanded={editCard} onClick={() => setEditCard(!editCard)}>
-          <Pencil size={20} /> <span>{editCard ? "Close" : "Edit my card"}</span>
-        </button>
+        {!locked ? (
+          <button type="button" class="btn btn-quiet btn-small" aria-expanded={editCard} onClick={() => setEditCard(!editCard)}>
+            <Pencil size={20} /> <span>{editCard ? "Close" : "Edit my card"}</span>
+          </button>
+        ) : null}
       </div>
-      {editCard ? (
+      {editCard && !locked ? (
         <CardForm
           card={card}
           onSave={(c) => {

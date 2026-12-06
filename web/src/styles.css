@@ -1670,3 +1670,54 @@ h2.no-print {
 .recent-start {
   margin-top: 28px;
 }
+
+/* ---- lock ---- */
+
+.lock-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+  margin-top: 16px;
+  padding: 10px 14px;
+  border-radius: var(--r);
+  border: 2px solid var(--line);
+  background: var(--panel);
+}
+.lock-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 800;
+}
+.lock-confirm {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.hold {
+  position: relative;
+  overflow: hidden;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+.hold::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: color-mix(in srgb, var(--t-name) 70%, transparent);
+  transform: scaleX(0);
+  transform-origin: left;
+}
+.hold > * {
+  position: relative;
+}
+.hold.is-holding::before {
+  transform: scaleX(1);
+  transition: transform var(--hold) linear;
+}
+.lock-settings .actions {
+  margin-top: 12px;
+}

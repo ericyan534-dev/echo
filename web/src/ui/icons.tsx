@@ -132,3 +132,9 @@ export const Turn = ({ size = 24 }: P) =>
     <path key="c" d="M20 15a8 8 0 0 1-14.5 3.5" />,
     <path key="d" d="M5 21v-4h4" />,
   ]);
+
+export const Lock = ({ size = 24 }: P) =>
+  base(size, [<rect key="a" x="5" y="10.5" width="14" height="10" rx="2" />, <path key="b" d="M8 10.5V7.5a4 4 0 0 1 8 0v3" />]);
+
+export const Unlock = ({ size = 24 }: P) =>
+  base(size, [<rect key="a" x="5" y="10.5" width="14" height="10" rx="2" />, <path key="b" d="M8 10.5V7.5a4 4 0 0 1 7.6-1.7" />]);
