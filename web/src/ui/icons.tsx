@@ -115,3 +115,20 @@ export const Pencil = ({ size = 24 }: P) =>
 
 export const Upload = ({ size = 24 }: P) =>
   base(size, [<path key="a" d="M12 16V5" />, <path key="b" d="M7.5 9.5L12 5l4.5 4.5" />, <path key="c" d="M5 19.5h14" />]);
+
+export const Eye = ({ size = 24 }: P) =>
+  base(size, [
+    <path key="a" d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z" />,
+    <circle key="b" cx="12" cy="12" r="3" />,
+  ]);
+
+export const Undo = ({ size = 24 }: P) =>
+  base(size, [<path key="a" d="M9 7L4.5 11.5 9 16" />, <path key="b" d="M4.5 11.5H15a4.5 4.5 0 0 1 0 9h-3" />]);
+
+export const Turn = ({ size = 24 }: P) =>
+  base(size, [
+    <path key="a" d="M4 9a8 8 0 0 1 14.5-3.5" />,
+    <path key="b" d="M19 3v4h-4" />,
+    <path key="c" d="M20 15a8 8 0 0 1-14.5 3.5" />,
+    <path key="d" d="M5 21v-4h4" />,
+  ]);

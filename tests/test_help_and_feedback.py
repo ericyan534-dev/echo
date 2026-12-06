@@ -102,3 +102,34 @@ def test_over_the_socket_and_only_for_that_visitor(client):
         assert sorted(map(len, fa)) == [0, 2]
         turns = [s.session.pipeline.conversation.turns for s in sessions]
         assert ["I made some toast in the toaster"] in turns and [] in turns
+
+
+def test_undo_a_yes_reopens_the_search():
+    async def run():
+        pipe = _pipe()
+        t = await _say(pipe, ["I", "made", "some", "toast", "in", "the"])
+        await pipe.handle(SilenceTick(at_ms=t + 1500))
+        assert pipe.accept("toaster")
+        assert not pipe.unaccept("oven"), "only the last Yes can be taken back"
+        assert pipe.unaccept("toaster")
+        assert pipe.conversation.turns == []
+        assert pipe.feedback == []
+        again = await pipe.reject(["toaster"])
+        assert again is not None and again.candidates[0].word == "oven"
+        assert not pipe.unaccept("toaster"), "a Yes is taken back once"
+    asyncio.run(run())
+
+
+def test_undo_over_the_socket(client):
+    app, c = client
+    with _open(c) as a:
+        for i, w in enumerate(["I", "made", "some", "toast", "in", "the"]):
+            a.send_json({"type": "word", "text": w, "start_ms": i * 300, "end_ms": i * 300 + 250})
+        a.send_json({"type": "help"})
+        a.receive_json()
+        a.send_json({"type": "accept", "word": "toaster"})
+        a.receive_json()
+        a.send_json({"type": "unaccept", "word": "toaster"})
+        assert a.receive_json() == {"type": "noted", "action": "unaccept", "word": "toaster"}
+        live = next(iter(app.state.registry._live.values()))
+        assert live.session.pipeline.conversation.turns == []

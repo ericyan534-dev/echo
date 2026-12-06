@@ -44,6 +44,9 @@ export function savePhrases(list: string[], store: Storage = localStorage): void
   }
 }
 
+/** The phrases shown on Listen: the first few, which the person orders. */
+export const quickPhrases = (list: string[], n = 4): string[] => list.slice(0, n);
+
 export function addPhrase(list: string[], phrase: string): string[] {
   const t = phrase.trim().slice(0, 200);
   if (!t || list.includes(t)) return list;
@@ -98,4 +101,19 @@ export function cardSpeech(card: MyCard): string {
   if (card.contactName || card.contactPhone)
     parts.push(`If I need help, please call ${card.contactName || "this number"}${card.contactPhone ? `, ${card.contactPhone}` : ""}.`);
   return parts.filter(Boolean).join(" ");
+}
+
+/** The card as the full-screen message for someone the person has just met. */
+export function cardShown(card: MyCard): {
+  lead: string;
+  text: string;
+  speech: string;
+  contact?: { label: string; phone: string };
+  tint: "name";
+} {
+  const contact =
+    card.contactName || card.contactPhone
+      ? { label: `If I need help, please call ${card.contactName || "this number"}${card.contactPhone ? ":" : "."}`, phone: card.contactPhone }
+      : undefined;
+  return { lead: card.name ? `My name is ${card.name}.` : "Hello.", text: card.message, speech: cardSpeech(card), contact, tint: "name" };
 }

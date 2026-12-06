@@ -32,6 +32,20 @@ export function addHistory(entry: HistoryEntry, store: Storage = localStorage): 
   return next;
 }
 
+/** Remove the newest entry for this word and outcome (an undone Yes). */
+export function removeLatest(word: string, outcome: HistoryEntry["outcome"], store: Storage = localStorage): HistoryEntry[] {
+  const list = readHistory(store);
+  const i = list.findIndex((e) => e.word === word && e.outcome === outcome);
+  if (i < 0) return list;
+  const next = [...list.slice(0, i), ...list.slice(i + 1)];
+  try {
+    store.setItem(KEY, JSON.stringify(next));
+  } catch {
+    /* storage full or private mode */
+  }
+  return next;
+}
+
 export function clearHistory(store: Storage = localStorage): void {
   try {
     store.removeItem(KEY);

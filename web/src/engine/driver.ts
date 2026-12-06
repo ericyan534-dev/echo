@@ -97,6 +97,11 @@ export class Driver {
     this.out.send({ type: "tuning", pause_ms: pauseMs });
   }
 
+  /** Take back the last Yes. */
+  unaccept(word: string): void {
+    this.out.send({ type: "unaccept", word });
+  }
+
   heard(word: string): void {
     this.out.send({ type: "heard", word });
   }

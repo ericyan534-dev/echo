@@ -113,6 +113,8 @@ class EchoPipeline:
         # outcome) with outcome "yes", "no" or "heard". Lives and dies with
         # the session; it shapes later predictions through the conversation.
         self.feedback: list[tuple[str, str]] = []
+        # The last Yes, kept so it can be undone: (word, fragment, trigger, sentence).
+        self._accepted: tuple[str, str, str, str] | None = None
         # The visitor's "My words", sent by the page; hints only, never stored.
         self.user_hints: list[str] = []
 
@@ -428,12 +430,35 @@ class EchoPipeline:
         word = str(word).strip()
         if not word or self._last_stall_fragment is None:
             return False
-        self.conversation.add_turn(f"{self._last_stall_fragment} {word}".strip())
+        sentence = f"{self._last_stall_fragment} {word}".strip()
+        self.conversation.add_turn(sentence)
         self.feedback.append((word, "yes"))
+        self._accepted = (word, self._last_stall_fragment, self._last_stall_trigger, sentence)
         self.detector.reset()
         self._invalidate_shadow()
         self._last_stall_fragment = None
         self._rejected_this_stall = []
+        return True
+
+    def unaccept(self, word: str) -> bool:
+        """Take back the last Yes: the completed sentence leaves the
+        conversation record, the Yes leaves the feedback, and the search is
+        open again so No can ask for another word."""
+        word = str(word).strip()
+        last = self._accepted
+        if not last or last[0] != word:
+            return False
+        _, fragment, trigger, sentence = last
+        if self.conversation.turns and self.conversation.turns[-1] == sentence:
+            self.conversation.turns.pop()
+        for i in range(len(self.feedback) - 1, -1, -1):
+            if self.feedback[i] == (word, "yes"):
+                del self.feedback[i]
+                break
+        self._last_stall_fragment = fragment
+        self._last_stall_trigger = trigger
+        self._rejected_this_stall = []
+        self._accepted = None
         return True
 
     def note_heard(self, word: str) -> None:

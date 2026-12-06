@@ -1,0 +1,45 @@
+import { useState } from "preact/hooks";
+import { cardShown, quickPhrases, readCard, readPhrases } from "../engine/phrases";
+import { showFullScreen } from "./showStore";
+import { IdCard, Speaker } from "./icons";
+import { speak } from "./speak";
+
+/** The person's first few phrases, one tap each, and their card: on Listen,
+ * so nothing means leaving the conversation. */
+export function QuickPhrases({ rate, onMore }: { rate: number; onMore(): void }) {
+  const [said, setSaid] = useState("");
+  const phrases = quickPhrases(readPhrases());
+  return (
+    <section class="quick" aria-labelledby="quick-title">
+      <div class="quick-head">
+        <h2 id="quick-title" class="recent-title">Quick phrases</h2>
+        <a
+          href="/phrases"
+          class="quick-more"
+          onClick={(e) => {
+            e.preventDefault();
+            onMore();
+          }}
+        >
+          All phrases
+        </a>
+      </div>
+      <ul class="quick-grid">
+        {phrases.map((p) => (
+          <li key={p}>
+            <button type="button" class={`phrase phrase-small${said === p ? " is-said" : ""}`} onClick={() => { setSaid(p); speak(p, rate); }}>
+              <Speaker size={20} />
+              <span>{p}</span>
+            </button>
+          </li>
+        ))}
+        <li>
+          <button type="button" class="phrase phrase-small phrase-card" onClick={() => showFullScreen(cardShown(readCard()))}>
+            <IdCard size={20} />
+            <span>Show my card</span>
+          </button>
+        </li>
+      </ul>
+    </section>
+  );
+}

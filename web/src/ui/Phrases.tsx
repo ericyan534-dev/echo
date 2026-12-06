@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState } from "preact/hooks";
+import { useState } from "preact/hooks";
 import {
   addPhrase,
+  cardShown,
   cardSpeech,
   readCard,
   readPhrases,
@@ -8,7 +9,8 @@ import {
   savePhrases,
   type MyCard,
 } from "../engine/phrases";
-import { Back, IdCard, Pencil, Plus, Speaker, Trash } from "./icons";
+import { showFullScreen } from "./showStore";
+import { IdCard, Pencil, Plus, Speaker, Trash } from "./icons";
 import type { Settings } from "./settings";
 import { speak } from "./speak";
 
@@ -17,7 +19,6 @@ export function Phrases({ settings }: { settings: Settings }) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState("");
   const [said, setSaid] = useState("");
-  const [showCard, setShowCard] = useState(false);
   const [editCard, setEditCard] = useState(false);
   const [card, setCard] = useState<MyCard>(readCard);
 
@@ -30,14 +31,12 @@ export function Phrases({ settings }: { settings: Settings }) {
     speak(text, settings.voiceRate);
   };
 
-  if (showCard) return <CardView card={card} rate={settings.voiceRate} onClose={() => setShowCard(false)} />;
-
   return (
     <main class="page listen" id="main">
       <h1>Phrases</h1>
 
       <div class="actions phrase-top">
-        <button type="button" class="btn btn-primary btn-big" onClick={() => setShowCard(true)}>
+        <button type="button" class="btn btn-primary btn-big" onClick={() => showFullScreen(cardShown(card))}>
           <IdCard /> <span>Show my card</span>
         </button>
       </div>
@@ -147,44 +146,5 @@ function CardForm({ card, onSave }: { card: MyCard; onSave(c: MyCard): void }) {
         </button>
       </div>
     </form>
-  );
-}
-
-/** The card shown full screen to someone the person has just met. */
-function CardView({ card, rate, onClose }: { card: MyCard; rate: number; onClose(): void }) {
-  const closeRef = useRef<HTMLButtonElement>(null);
-  useEffect(() => {
-    scrollTo(0, 0);
-    closeRef.current?.focus({ preventScroll: true });
-  }, []);
-  return (
-    <main class="card-view" id="main" aria-labelledby="card-name">
-      <div class="card-view-inner">
-        <p class="card-view-name" id="card-name">
-          {card.name ? `My name is ${card.name}.` : "Hello."}
-        </p>
-        <p class="card-view-message">{card.message}</p>
-        {card.contactName || card.contactPhone ? (
-          <p class="card-view-contact">
-            If I need help, please call {card.contactName || "this number"}
-            {card.contactPhone ? (
-              <>
-                {": "}
-                <a href={`tel:${card.contactPhone.replace(/[^0-9+]/g, "")}`}>{card.contactPhone}</a>
-              </>
-            ) : null}
-            .
-          </p>
-        ) : null}
-      </div>
-      <div class="actions card-view-actions">
-        <button type="button" class="btn btn-quiet btn-big" onClick={() => speak(cardSpeech(card), rate)}>
-          <Speaker /> <span>Read it aloud</span>
-        </button>
-        <button type="button" class="btn btn-primary btn-big" ref={closeRef} onClick={onClose}>
-          <Back /> <span>Close</span>
-        </button>
-      </div>
-    </main>
   );
 }

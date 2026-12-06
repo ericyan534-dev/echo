@@ -369,6 +369,11 @@ def create_app() -> FastAPI:
             ok = pipeline.accept(word)
             await websocket.send_json({"type": "noted", "action": "accept", "word": word if ok else ""})
             return True
+        if kind == "unaccept":
+            word = str(msg.get("word", ""))[:MAX_WORD_CHARS]
+            ok = pipeline.unaccept(word)
+            await websocket.send_json({"type": "noted", "action": "unaccept", "word": word if ok else ""})
+            return True
         if kind == "heard":
             word = str(msg.get("word", ""))[:MAX_WORD_CHARS]
             pipeline.note_heard(word)

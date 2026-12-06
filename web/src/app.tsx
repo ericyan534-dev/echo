@@ -1,5 +1,7 @@
 import type { JSX } from "preact";
 import { useEffect, useState } from "preact/hooks";
+import { FullScreen } from "./ui/FullScreen";
+import { useFullScreen } from "./ui/showStore";
 import { History } from "./ui/History";
 import { HowItWorks } from "./ui/HowItWorks";
 import { Book, Chat, Clock, Gear, Info, Mic } from "./ui/icons";
@@ -27,6 +29,7 @@ const NAV: { route: Route; label: string; icon: (p: { size?: number }) => JSX.El
 export function App() {
   const [route, setRoute] = useState<Route>(routeOf(location.pathname));
   const [settings, patch] = useSettings();
+  const shown = useFullScreen();
 
   useEffect(() => {
     const onPop = () => setRoute(routeOf(location.pathname));
@@ -51,8 +54,12 @@ export function App() {
     },
   });
 
+  // A message for the person opposite fills the screen and the app's frame
+  // goes; the app stays mounted underneath, so a running session carries on.
   return (
     <>
+      {shown ? <FullScreen shown={shown} rate={settings.voiceRate} /> : null}
+      <div class="app-frame" hidden={!!shown}>
       <a class="skip" href="#main">
         Skip to the main content
       </a>
@@ -96,6 +103,7 @@ export function App() {
           <a href="https://github.com/ericyan534-dev/echo">Source code</a>
         </p>
       </footer>
+      </div>
     </>
   );
 }

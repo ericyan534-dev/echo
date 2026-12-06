@@ -21,7 +21,7 @@ export type ServerMsg =
   | { type: "need_words" }
   | { type: "transcript"; ok: boolean; words: string[] }
   | { type: "transcript_limit" }
-  | { type: "noted"; action: "accept" | "heard"; word: string }
+  | { type: "noted"; action: "accept" | "unaccept" | "heard"; word: string }
   | { type: "pong" };
 
 export type ClientMsg =
@@ -36,6 +36,7 @@ export type ClientMsg =
   | { type: "tuning"; pause_ms: number }
   | { type: "segment"; start_ms: number }
   | { type: "accept"; word: string }
+  | { type: "unaccept"; word: string }
   | { type: "heard"; word: string }
   | { type: "ping" };
 

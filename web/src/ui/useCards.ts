@@ -1,5 +1,6 @@
 import { useCallback, useRef, useState } from "preact/hooks";
-import { choose, dismiss, emptyCards, onPrediction, sayNo, sayYes, type CardState } from "../engine/cards";
+import { choose, dismiss, emptyCards, onPrediction, sayNo, sayYes, undoYes, type CardState } from "../engine/cards";
+import { removeLatest } from "../engine/history";
 import type { Driver } from "../engine/driver";
 import type { PredictionMsg } from "../engine/protocol";
 import { SpokenOutput } from "../engine/output";
@@ -78,5 +79,13 @@ export function useCards(opts: {
       }
     },
     dismiss: () => update(dismiss(ref.current)),
+    /** Take back a Yes: the card reopens, the server forgets the sentence, and History drops it. */
+    undo: () => {
+      const card = ref.current.current;
+      if (!card || card.status !== "yes") return;
+      update(undoYes(ref.current));
+      driver.current?.unaccept(card.word);
+      removeLatest(card.word, "found");
+    },
   };
 }

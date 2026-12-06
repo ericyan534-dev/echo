@@ -8,7 +8,11 @@ import { acousticModels } from "../engine/ort";
 import { Connection, fetchStatus, requestSession, type Ending } from "../engine/protocol";
 import { liveListeningSupported, ServerTranscriber, tokenize, WebSpeechTranscriber } from "../engine/transcriber";
 import type { Route } from "../app";
-import { Keyboard, Mic, Pause, Play, Plus, Search, Speaker, Stop } from "./icons";
+import { listenHeading } from "../engine/listenstatus";
+import { Eye, Keyboard, Mic, Pause, Play, Plus, Search, Speaker, Stop, Undo } from "./icons";
+import { QuickPhrases } from "./QuickPhrases";
+import { showFullScreen } from "./showStore";
+import { tint } from "./WordStage";
 import type { Settings } from "./settings";
 import { useCards, type Outcome } from "./useCards";
 import { endingText, refusalText } from "./words";
@@ -65,6 +69,9 @@ export function Listen({ settings, onSettings, onGo }: {
   const [finished, setFinished] = useState("");
   const [lastWord, setLastWord] = useState("");
   const [mine, setMine] = useState(readMyWords);
+  // A Yes can be taken back for a few seconds.
+  const [canUndo, setCanUndo] = useState(false);
+  const undoTimer = useRef(0);
   // The last few words the person confirmed, to hear again from the start screen.
   const recent = [...new Set(readHistory().filter((e) => e.outcome === "found").map((e) => e.word))].slice(0, 8);
   const record = (o: Outcome) => {
@@ -74,12 +81,31 @@ export function Listen({ settings, onSettings, onGo }: {
       setFinished(`${o.sentence} ${o.word}`.trim());
       setLastWord(o.word);
       setFound((n) => n + 1);
+      setCanUndo(true);
+      clearTimeout(undoTimer.current);
+      undoTimer.current = window.setTimeout(() => setCanUndo(false), 8000);
       // A confirmed word finishes the sentence on the server; typing starts afresh.
       sentWords.current = [];
       setDraft("");
     }
   };
   const c = useCards({ ...settings, now, onOutcome: record });
+
+  function undoYes(): void {
+    const card = c.cards.current;
+    if (!card || card.status !== "yes") return;
+    clearTimeout(undoTimer.current);
+    setCanUndo(false);
+    c.undo();
+    setFinished("");
+    setLastWord("");
+    setFound((n) => Math.max(0, n - 1));
+    // The sentence is unfinished again, as it was before the Yes.
+    if (mode === "type") {
+      setDraft(card.fragment);
+      sentWords.current = tokenize(card.fragment);
+    }
+  }
 
   useEffect(() => () => teardown("closed"), []);
   useEffect(() => {
@@ -309,6 +335,7 @@ export function Listen({ settings, onSettings, onGo }: {
             <Keyboard /> <span>{phase === "starting" && mode === "type" ? "Starting" : "Type instead"}</span>
           </button>
         </div>
+        <QuickPhrases rate={settings.voiceRate} onMore={() => onGo("/phrases")} />
         {recent.length ? (
           <div class="recent recent-start">
             <h2 class="recent-title">Recent words</h2>
@@ -345,12 +372,13 @@ export function Listen({ settings, onSettings, onGo }: {
 
   const ended = phase === "ended";
   const typing = mode === "type";
+  const waiting = c.cards.current?.status === "open";
   return (
-    <main class="page listening" id="main">
+    <main class={`page listening${waiting ? " has-card" : ""}`} id="main">
       <div class="status-bar">
         <h1 class={`status status-${phase}`} aria-live="polite">
           <span class="status-dot" aria-hidden="true" style={{ "--level": Math.min(1, level * 4).toFixed(2) }} />
-          {ended ? "Stopped" : typing ? "Ready for your sentence" : phase === "live" ? "Listening" : "Paused"}
+          {listenHeading(ended ? "ended" : phase === "paused" ? "paused" : "live", typing, c.cards.current, c.cards.asking)}
         </h1>
         {!typing ? (
           <label class="toggle">
@@ -425,6 +453,13 @@ export function Listen({ settings, onSettings, onGo }: {
             <button type="button" class="btn btn-primary" onClick={() => speak(finished, settings.voiceRate)}>
               <Speaker /> <span>Say my sentence</span>
             </button>
+            <button
+              type="button"
+              class="btn btn-quiet"
+              onClick={() => showFullScreen({ text: finished, lead: "", tint: lastWord ? tint(lastWord) : "thing" })}
+            >
+              <Eye /> <span>Show the other person</span>
+            </button>
             {lastWord && !hasMyWord(mine, lastWord) ? (
               <button type="button" class="btn btn-quiet" onClick={() => {
                 const next = addMyWord(mine, lastWord, "", /^[A-Z]/.test(lastWord) ? "person" : "other");
@@ -434,9 +469,16 @@ export function Listen({ settings, onSettings, onGo }: {
                 <Plus /> <span>Add “{lastWord}” to My words</span>
               </button>
             ) : null}
+            {canUndo ? (
+              <button type="button" class="btn btn-quiet" onClick={undoYes}>
+                <Undo /> <span>Undo Yes</span>
+              </button>
+            ) : null}
           </div>
         </div>
       ) : null}
+
+      {!ended && !waiting ? <QuickPhrases rate={settings.voiceRate} onMore={() => onGo("/phrases")} /> : null}
 
       <div class="thumb-bar">
         {ended ? (
