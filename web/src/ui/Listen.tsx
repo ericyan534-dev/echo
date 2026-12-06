@@ -108,6 +108,22 @@ export function Listen({ settings, onSettings, onGo }: {
   }
 
   useEffect(() => () => teardown("closed"), []);
+  // A new card is the thing to answer: if its Yes and No are not both in
+  // view above the tab bar, bring the heading to the top of the screen.
+  const cardId = c.cards.current?.status === "open" ? c.cards.current.id : null;
+  useEffect(() => {
+    if (cardId === null) return;
+    const answer = document.querySelector(".answer");
+    const head = document.querySelector<HTMLElement>(".status-bar");
+    if (!answer || !head) return;
+    const nav = document.querySelector(".app-nav");
+    const navTop = nav && getComputedStyle(nav).position === "fixed" ? nav.getBoundingClientRect().top : innerHeight;
+    const r = answer.getBoundingClientRect();
+    if (head.getBoundingClientRect().top < 0 || r.bottom > navTop) {
+      const smooth = !matchMedia("(prefers-reduced-motion: reduce)").matches;
+      scrollTo({ top: scrollY + head.getBoundingClientRect().top - 12, behavior: smooth ? "smooth" : "auto" });
+    }
+  }, [cardId]);
   useEffect(() => {
     // Browsers without speech recognition listen through the server when it offers transcription.
     if (recognizer !== "none") return;
