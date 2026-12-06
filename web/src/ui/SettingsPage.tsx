@@ -340,7 +340,15 @@ function Backup() {
         return;
       }
       setNote(
-        `Restored ${r.myWords} of My words, ${r.phrases} phrases, ${r.history} history entries${r.card ? ", your card" : ""} and ${kept} photos and recordings. Reloading…`,
+        `Restored ${[
+          `${r.myWords} of My words`,
+          r.phrases ? `${r.phrases} phrases` : "",
+          r.history ? `${r.history} history entries` : "",
+          r.card ? "your card" : "",
+          kept ? `${kept} photos and recordings` : "",
+        ]
+          .filter(Boolean)
+          .join(", ")}. Reloading…`,
       );
       window.setTimeout(() => location.reload(), 1200);
     } catch (err) {
