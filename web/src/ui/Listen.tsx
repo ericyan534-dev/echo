@@ -363,7 +363,13 @@ export function Listen({ settings, onSettings, onGo }: {
   if (phase === "explain" || phase === "starting" || (phase === "ended" && !live.current && !c.cards.current && !kept)) {
     return (
       <main class="page listen" id="main">
-        <h1>Find a word.</h1>
+        <header class="word-opening">
+          <h1>{({
+            foundry: "Find the word.", parallel: "Finish a sentence.", atlas: "Start with context.",
+            studio: "Try a sentence.", letter: "What would you like to say?",
+          } as Record<string, string>)[document.documentElement.dataset.edition || ""] || "Find a word."}</h1>
+          {document.documentElement.dataset.edition === "letter" && <p>Type the part you remember. Echo suggests a word you can use or change.</p>}
+        </header>
         {notice ? (
           <p class="notice" role="alert">
             {notice}
@@ -384,6 +390,15 @@ export function Listen({ settings, onSettings, onGo }: {
               autoComplete="off" disabled={phase === "starting"}
               onInput={(event) => setDraft(event.currentTarget.value)} />
           </label>
+        {["atlas", "studio"].includes(document.documentElement.dataset.edition || "") && (
+          <div class="inline-example">
+            <button type="button" class="example-link" onClick={() => {
+              setDraft("I made some toast in the");
+              setNotice("");
+              document.querySelector<HTMLInputElement>(".first-sentence input")?.focus();
+            }}>Use a breakfast example</button>
+          </div>
+        )}
           <div class="actions">
             <button class="btn btn-primary btn-big" type="submit" disabled={phase === "starting"}>
               <Search /><span>{phase === "starting" && mode === "type" ? "Connecting…" : "Find a word"}</span>
@@ -394,6 +409,9 @@ export function Listen({ settings, onSettings, onGo }: {
             </button>}
           </div>
         </form>
+        {document.documentElement.dataset.edition === "parallel" && <aside class="sentence-example">
+          <a href="/phrases" onClick={event => { event.preventDefault(); onGo("/phrases"); }}>Choose a ready-made phrase →</a>
+        </aside>}
         {recent.length ? (
           <div class="recent recent-start">
             <h2 class="recent-title">Recent words</h2>

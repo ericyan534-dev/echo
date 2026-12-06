@@ -1970,3 +1970,33 @@ h2.no-print {
   .nav-more > summary { width: 100%; }
   .nav-more > div { bottom: 100%; top: auto; max-height: 65dvh; overflow: auto; }
 }
+
+/* Communication board editions. User-selected contrast, type size and handedness still own the controls. */
+html[data-edition] .sentence-example{margin:1rem 0;font:inherit}
+html[data-edition] .sentence-example a{display:inline-flex;align-items:center;min-height:48px;color:var(--ink);font-weight:650}
+html[data-edition] .word-opening p{max-width:40ch;margin:.7em 0 0}
+html[data-edition=foundry] .listen{border-top:6px solid var(--ink);margin-top:clamp(20px,4vw,55px)}
+html[data-edition=foundry] .word-opening h1{font-size:clamp(3rem,8.5vw,8rem);font-weight:800;letter-spacing:-.075em}
+html[data-edition=foundry] :is(.btn,.recent-word,.app-nav a){border-radius:3px}
+html[data-edition=parallel] .listen{max-width:64rem;width:min(64rem,100% - 40px);display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr);column-gap:2.4rem}
+html[data-edition=parallel] .listen>*{grid-column:1/-1}
+html[data-edition=parallel] .listen .word-opening{grid-column:1;align-self:center}
+html[data-edition=parallel] .listen .first-sentence{grid-column:2;grid-row:1;background:var(--panel);padding:1.4rem;border-left:4px solid var(--primary)}
+html[data-edition=parallel] .word-opening h1{font-size:clamp(2.8rem,6vw,5rem)}
+html[data-edition=atlas] .listen{border-inline-start:5px solid var(--primary);padding-inline-start:clamp(12px,3vw,40px)}
+html[data-edition=atlas] :is(.top,.listen-tools){border-bottom:1px solid var(--line)}
+html[data-edition=atlas] .sentence-example .btn{border-style:dashed}
+html[data-edition=studio] .word-opening{background:#1a2937;color:#ffcf76;padding:clamp(1.1rem,3vw,2.6rem)}
+html[data-edition=studio] .word-opening h1{color:inherit;margin:0;font-weight:650}
+html[data-edition=studio] .first-sentence{background:var(--panel);padding:clamp(1rem,2vw,1.6rem)}
+html[data-edition=letter] .listen{max-width:46rem;margin-top:clamp(8px,3vw,38px)}
+html[data-edition=letter] .word-opening h1{font:500 clamp(2.8rem,5vw,4.8rem)/1.03 Georgia,serif;letter-spacing:-.055em}
+html[data-edition=letter] .listen-tools{border-top-width:1px}
+@media(max-width:730px){html[data-edition=parallel] .listen{display:block}html[data-edition=parallel] .listen .first-sentence{margin-top:1rem;padding:1rem}html[data-edition=atlas] .listen{width:calc(100% - 32px)}}
+.inline-example{margin:.15rem 0 .55rem}
+.example-link{font:600 1rem var(--font);color:var(--ink-2);background:none;border:0;padding:.35rem 0;text-decoration:underline;text-underline-offset:3px;min-height:44px;cursor:pointer}
+html[data-edition=foundry] .page:not(.listen) h1{border-top:4px solid var(--ink);padding-top:.3em}
+html[data-edition=parallel] .page:not(.listen)>h1{border-bottom:3px double var(--line);padding-bottom:.35em}
+html[data-edition=atlas] .page:not(.listen)>h1{border-inline-start:5px solid var(--primary);padding-inline-start:.3em}
+html[data-edition=studio] .page:not(.listen)>h1{background:#1a2937;color:#ffcf76;padding:.35em}
+html[data-edition=letter] .page:not(.listen)>h1{font-family:Georgia,serif;font-weight:500;letter-spacing:-.04em}

@@ -109,7 +109,7 @@ export function App() {
       )}
       <footer class="foot page-wide">
         <p>
-          by Liqian (Eric) Yan · <a href="https://liqianyan.com">liqianyan.com</a>
+          by Liqian (Eric) Yan · <a href={document.documentElement.dataset.portfolio || "https://liqianyan.com"}>liqianyan.com</a>
         </p>
         <p>
           <a href="https://github.com/ericyan534-dev/echo">Source code</a>
