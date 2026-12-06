@@ -2,6 +2,7 @@ import type { JSX } from "preact";
 import { useEffect, useState } from "preact/hooks";
 import { FullScreen } from "./ui/FullScreen";
 import { useFullScreen } from "./ui/showStore";
+import { loadMedia } from "./ui/media";
 import { History } from "./ui/History";
 import { HowItWorks } from "./ui/HowItWorks";
 import { Book, Chat, Clock, Gear, Info, Mic } from "./ui/icons";
@@ -30,6 +31,9 @@ export function App() {
   const [route, setRoute] = useState<Route>(routeOf(location.pathname));
   const [settings, patch] = useSettings();
   const shown = useFullScreen();
+  useEffect(() => {
+    void loadMedia();
+  }, []);
 
   useEffect(() => {
     const onPop = () => setRoute(routeOf(location.pathname));

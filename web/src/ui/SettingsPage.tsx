@@ -7,6 +7,8 @@ import { acousticModels } from "../engine/ort";
 import { SpokenOutput } from "../engine/output";
 import { backupStatus, makeBackup, markBackedUp, restoreBackup } from "../engine/backup";
 import { micChoices } from "../engine/devices";
+import { backupTooLarge, decodeMedia, encodeMedia, exportMedia, importMedia, MAX_BACKUP_BYTES } from "../engine/media";
+import { eraseMedia, loadMedia, mediaStore } from "./media";
 import { Download, Lock, Mic, Speaker, Stop, Trash, Upload } from "./icons";
 import { Unlocker } from "./Lock";
 import { STEPS } from "../engine/practice";
@@ -175,12 +177,13 @@ export function SettingsPage({ settings, patch }: { settings: Settings; patch(p:
 
       <section class="erase" aria-labelledby="erase-title">
         <h2 id="erase-title">Erase everything</h2>
-        <p class="fine">Removes your history, My words, phrases, card and settings from this browser.</p>
+        <p class="fine">Removes your history, My words, phrases, photos, recordings, card and settings from this browser.</p>
         <div class="actions">
           {erasing ? (
             <>
               <button type="button" class="btn btn-primary" onClick={() => {
                 eraseEverything();
+                void eraseMedia();
                 patch(defaults);
                 setErasing(false);
                 setErased(true);
@@ -293,8 +296,17 @@ function Backup() {
   const [status, setStatus] = useState(backupStatus);
   const fileRef = useRef<HTMLInputElement>(null);
 
-  function save(): void {
-    const blob = new Blob([JSON.stringify(makeBackup(), null, 2)], { type: "application/json" });
+  async function save(): Promise<void> {
+    setNote("");
+    await loadMedia();
+    const file = { ...makeBackup(), media: encodeMedia(await exportMedia(mediaStore)) };
+    const text = JSON.stringify(file);
+    const tooLarge = backupTooLarge(new Blob([text]).size);
+    if (tooLarge) {
+      setNote(tooLarge);
+      return;
+    }
+    const blob = new Blob([text], { type: "application/json" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
@@ -309,11 +321,26 @@ function Backup() {
   }
 
   async function restore(file: File): Promise<void> {
+    const tooLarge = backupTooLarge(file.size);
+    if (tooLarge) {
+      setNote(`This file is ${(file.size / (1024 * 1024)).toFixed(1)} MB, more than the ${MAX_BACKUP_BYTES / (1024 * 1024)} MB a backup can hold, so it was not read.`);
+      return;
+    }
     try {
-      const r = restoreBackup(await file.text());
+      const text = await file.text();
+      const r = restoreBackup(text);
+      // The file's photos and recordings replace the ones on this device.
+      const media = decodeMedia((JSON.parse(text) as { media?: unknown }).media);
+      await eraseMedia();
+      const kept = await importMedia(mediaStore, media).catch(() => -1);
       markBackedUp();
+      if (kept < 0) {
+        setNote("The lists were restored, but this device had no room for the photos and recordings. Reloading…");
+        window.setTimeout(() => location.reload(), 2500);
+        return;
+      }
       setNote(
-        `Restored ${r.myWords} of My words, ${r.phrases} phrases and ${r.history} history entries${r.card ? ", and your card" : ""}. Reloading…`,
+        `Restored ${r.myWords} of My words, ${r.phrases} phrases, ${r.history} history entries${r.card ? ", your card" : ""} and ${kept} photos and recordings. Reloading…`,
       );
       window.setTimeout(() => location.reload(), 1200);
     } catch (err) {
@@ -324,7 +351,7 @@ function Backup() {
   return (
     <section class="backup" aria-labelledby="backup-title">
       <h2 id="backup-title">Backup</h2>
-      <p class="fine">One file with My words, phrases, your card, history and settings, for another device or a family member.</p>
+      <p class="fine">One file with My words, phrases, photos and recordings, your card, history and settings, for another device or a family member.</p>
       <p class={status.due ? "notice backup-due" : "backup-last"}>
         {status.last ? `Last saved ${savedOn.format(new Date(status.last))}.` : "No backup saved on this device yet."}
         {status.due
@@ -334,7 +361,7 @@ function Backup() {
           : ""}
       </p>
       <div class="actions">
-        <button type="button" class="btn btn-quiet" onClick={save}>
+        <button type="button" class="btn btn-quiet" onClick={() => void save()}>
           <Download /> <span>Save a backup file</span>
         </button>
         <button type="button" class="btn btn-quiet" onClick={() => fileRef.current?.click()}>

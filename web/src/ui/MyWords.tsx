@@ -9,9 +9,11 @@ import {
   type Kind,
   type MyWord,
 } from "../engine/mywords";
-import { Plus, Search, Speaker, Trash } from "./icons";
+import { Camera, Mic, Plus, Search, Speaker, Trash } from "./icons";
 import { speak } from "./speak";
 import { LockBar } from "./Lock";
+import { forgetItem, photoFor, useMedia, voiceFor } from "./media";
+import { MediaEditor } from "./MediaEditor";
 import type { Settings } from "./settings";
 
 /** The board colour of each kind: people yellow, places green, things orange. */
@@ -25,6 +27,8 @@ export function MyWords({ settings, patch }: { settings: Settings; patch(p: Part
   const [kind, setKind] = useState<Kind>("person");
   const [show, setShow] = useState<Kind | "all">("all");
   const [query, setQuery] = useState("");
+  const [media, setMedia] = useState<string | null>(null);
+  useMedia();
 
   const update = (next: MyWord[]) => {
     setWords(next);
@@ -96,22 +100,35 @@ export function MyWords({ settings, patch }: { settings: Settings; patch(p: Part
               </span>
             </label>
           </div>
+          {media && !locked ? <MediaEditor item={media} rate={settings.voiceRate} onClose={() => setMedia(null)} /> : null}
           {shown.length ? (
             <ul class="my-words">
               {shown.map((w) => (
                 <li key={w.word} class={`cell my-word tint-${KIND_TINT[w.kind]}`}>
                   <button type="button" class="my-word-say" onClick={() => speak(w.word, settings.voiceRate)}
                     aria-label={`${w.word}. Tap to hear it.`}>
-                    <span class="cell-word">{w.word}</span>
-                    <span class="cell-hint">
-                      <Speaker size={18} /> {w.note || KINDS.find((k) => k.kind === w.kind)?.label}
+                    {photoFor(w.word) ? <img class="thumb" src={photoFor(w.word)} alt="" /> : null}
+                    <span class="my-word-text">
+                      <span class="cell-word">{w.word}</span>
+                      <span class="cell-hint">
+                        {voiceFor(w.word) ? <Mic size={18} /> : <Speaker size={18} />} {w.note || KINDS.find((k) => k.kind === w.kind)?.label}
+                      </span>
                     </span>
                   </button>
                   {!locked ? (
-                    <button type="button" class="btn btn-quiet btn-small" onClick={() => update(words.filter((x) => x.word !== w.word))}
-                      aria-label={`Remove ${w.word}`}>
-                      <Trash size={20} /> <span>Remove</span>
-                    </button>
+                    <span class="my-word-edit">
+                      <button type="button" class="btn btn-quiet btn-small" aria-label={`Photo and voice for ${w.word}`}
+                        aria-expanded={media === w.word} onClick={() => setMedia(media === w.word ? null : w.word)}>
+                        <Camera size={20} /> <span>Photo, voice</span>
+                      </button>
+                      <button type="button" class="btn btn-quiet btn-small" aria-label={`Remove ${w.word}`} onClick={() => {
+                        update(words.filter((x) => x.word !== w.word));
+                        void forgetItem(w.word);
+                        if (media === w.word) setMedia(null);
+                      }}>
+                        <Trash size={20} /> <span>Remove</span>
+                      </button>
+                    </span>
                   ) : null}
                 </li>
               ))}

@@ -2,7 +2,8 @@ import { useState } from "preact/hooks";
 import { quickOf, readBook } from "../engine/phrasebook";
 import { cardShown, quickPhrases, readCard } from "../engine/phrases";
 import { showFullScreen } from "./showStore";
-import { IdCard, Speaker } from "./icons";
+import { IdCard, Mic, Speaker } from "./icons";
+import { photoFor, useMedia, voiceFor } from "./media";
 import { speak } from "./speak";
 
 /** The person's first few phrases, one tap each, and their card: on Listen,
@@ -10,6 +11,7 @@ import { speak } from "./speak";
 export function QuickPhrases({ rate, onMore }: { rate: number; onMore(): void }) {
   const [said, setSaid] = useState("");
   const phrases = quickPhrases(quickOf(readBook()));
+  useMedia();
   return (
     <section class="quick" aria-labelledby="quick-title">
       <div class="quick-head">
@@ -29,7 +31,7 @@ export function QuickPhrases({ rate, onMore }: { rate: number; onMore(): void })
         {phrases.map((p) => (
           <li key={p}>
             <button type="button" class={`phrase phrase-small${said === p ? " is-said" : ""}`} onClick={() => { setSaid(p); speak(p, rate); }}>
-              <Speaker size={20} />
+              {photoFor(p) ? <img class="thumb" src={photoFor(p)} alt="" /> : voiceFor(p) ? <Mic size={20} /> : <Speaker size={20} />}
               <span>{p}</span>
             </button>
           </li>

@@ -13,7 +13,9 @@ import {
 } from "../engine/phrasebook";
 import { cardShown, cardSpeech, readCard, saveCard, type MyCard } from "../engine/phrases";
 import { showFullScreen } from "./showStore";
-import { Earlier, IdCard, Later, Pencil, Plus, Speaker, Trash } from "./icons";
+import { Camera, Earlier, IdCard, Later, Mic, Pencil, Plus, Speaker, Trash } from "./icons";
+import { forgetItem, photoFor, useMedia, voiceFor } from "./media";
+import { MediaEditor } from "./MediaEditor";
 import type { Settings } from "./settings";
 import { LockBar } from "./Lock";
 import { speak } from "./speak";
@@ -26,6 +28,8 @@ export function Phrases({ settings, patch }: { settings: Settings; patch(p: Part
   const [draft, setDraft] = useState("");
   const [said, setSaid] = useState("");
   const [newGroup, setNewGroup] = useState("");
+  const [media, setMedia] = useState<string | null>(null);
+  useMedia();
   const [editCard, setEditCard] = useState(false);
   const [card, setCard] = useState<MyCard>(readCard);
 
@@ -94,12 +98,14 @@ export function Phrases({ settings, patch }: { settings: Settings; patch(p: Part
       </div>
       {group.id === "quick" ? <p class="fine">The first four are on Listen.</p> : null}
 
+      {media && editing && !locked ? <MediaEditor item={media} rate={settings.voiceRate} onClose={() => setMedia(null)} /> : null}
+
       {group.phrases.length ? (
         <ul class="phrase-grid">
           {group.phrases.map((p, i) => (
             <li key={p}>
               <button type="button" class={`phrase${said === p ? " is-said" : ""}`} onClick={() => say(p)}>
-                <Speaker size={22} />
+                {photoFor(p) ? <img class="thumb" src={photoFor(p)} alt="" /> : voiceFor(p) ? <Mic size={22} /> : <Speaker size={22} />}
                 <span>{p}</span>
               </button>
               {editing && !locked ? (
@@ -112,8 +118,17 @@ export function Phrases({ settings, patch }: { settings: Settings; patch(p: Part
                     aria-label={`Move “${p}” later`} onClick={() => update(movePhrase(book, group.id, p, 1))}>
                     <Later size={20} /> <span>Later</span>
                   </button>
+                  <button type="button" class="btn btn-quiet btn-small" aria-label={`Photo and voice for “${p}”`}
+                    aria-expanded={media === p} onClick={() => setMedia(media === p ? null : p)}>
+                    <Camera size={20} /> <span>Photo, voice</span>
+                  </button>
                   <button type="button" class="btn btn-quiet btn-small" aria-label={`Remove “${p}”`}
-                    onClick={() => update(removeFrom(book, group.id, p))}>
+                    onClick={() => {
+                      const next = removeFrom(book, group.id, p);
+                      update(next);
+                      if (!next.some((g) => g.phrases.includes(p))) void forgetItem(p);
+                      if (media === p) setMedia(null);
+                    }}>
                     <Trash size={20} /> <span>Remove</span>
                   </button>
                 </div>
@@ -139,7 +154,9 @@ export function Phrases({ settings, patch }: { settings: Settings; patch(p: Part
               </button>
               {group.own ? (
                 <button type="button" class="btn btn-quiet btn-small" onClick={() => {
-                  update(removeGroup(book, group.id));
+                  const next = removeGroup(book, group.id);
+                  update(next);
+                  for (const p of group.phrases) if (!next.some((g) => g.phrases.includes(p))) void forgetItem(p);
                   setGroupId("quick");
                 }}>
                   <Trash size={20} /> <span>Remove the group {group.name}</span>

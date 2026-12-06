@@ -4,6 +4,7 @@ import { removeLatest } from "../engine/history";
 import type { Driver } from "../engine/driver";
 import type { PredictionMsg } from "../engine/protocol";
 import { SpokenOutput } from "../engine/output";
+import { speak } from "./speak";
 
 const voice = new SpokenOutput();
 
@@ -43,7 +44,7 @@ export function useCards(opts: {
       }
       if (after && after !== before && (!before || after.id !== before.id || after.word !== before.word)) {
         driver.current?.suggestionShown(opts.now());
-        if (opts.hint === "spoken" && after.status === "open") voice.present(after.word);
+        if (opts.hint === "spoken" && after.status === "open") speak(after.word, opts.voiceRate);
       }
     },
     [opts.hint, opts.now, opts.onOutcome],
@@ -63,7 +64,7 @@ export function useCards(opts: {
     receive,
     reset: () => update(emptyCards),
     hear: (word: string) => {
-      voice.present(word);
+      speak(word, opts.voiceRate);
       driver.current?.heard(word);
     },
     speaking: () => voice.speaking,

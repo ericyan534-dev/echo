@@ -1,4 +1,5 @@
 import { useState } from "preact/hooks";
+import { photoFor, useMedia } from "./media";
 import type { Card, CardState } from "../engine/cards";
 import { firstSound } from "../engine/cue";
 import { Check, Cross, Speaker } from "./icons";
@@ -94,6 +95,7 @@ function MainCard({ card, asking, onHear, cueFirst }: {
   onHear(w: string): void;
   cueFirst: boolean;
 }) {
+  useMedia();
   // The cueing ladder: the first sound, then the whole word, then the word aloud.
   const [shown, setShown] = useState(!cueFirst || card.status !== "open");
   if (!shown) {
@@ -123,6 +125,7 @@ function MainCard({ card, asking, onHear, cueFirst }: {
       onClick={() => onHear(card.word)}
       aria-label={`${card.word}. Tap to hear it.`}
     >
+      {photoFor(card.word) ? <img class="card-photo" src={photoFor(card.word)} alt="" /> : null}
       <span class="card-label">{label}</span>
       <span class="card-word" style={{ "--len": Math.max(5, card.word.length) }}>
         {card.word}

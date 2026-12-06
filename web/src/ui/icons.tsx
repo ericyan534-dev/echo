@@ -142,3 +142,9 @@ export const Unlock = ({ size = 24 }: P) =>
 export const Earlier = ({ size = 24 }: P) => base(size, <path d="M6 15l6-6 6 6" />);
 
 export const Later = ({ size = 24 }: P) => base(size, <path d="M6 9l6 6 6-6" />);
+
+export const Camera = ({ size = 24 }: P) =>
+  base(size, [
+    <path key="a" d="M4 8.5h3l1.5-2.5h7L17 8.5h3v10.5H4z" />,
+    <circle key="b" cx="12" cy="13.5" r="3.5" />,
+  ]);
