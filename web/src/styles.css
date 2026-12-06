@@ -1831,6 +1831,9 @@ h2.no-print {
   background: var(--panel);
   scroll-margin: 16px;
 }
+.media-editor .section-head {
+  margin-top: 0;
+}
 .media-editor h3 {
   font-size: 1.25rem;
   overflow-wrap: anywhere;
