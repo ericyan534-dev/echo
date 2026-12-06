@@ -123,6 +123,12 @@ export function Listen({ settings, onSettings, onGo }: {
   const cardId = c.cards.current?.status === "open" ? c.cards.current.id : null;
   useEffect(() => {
     if (cardId === null) return;
+    // A new question: the last sentence's actions (and its Undo) are done with.
+    setFinished("");
+    setLastWord("");
+    setCanUndo(false);
+    setDealt(true);
+    clearTimeout(undoTimer.current);
     const answer = document.querySelector(".answer");
     const head = document.querySelector<HTMLElement>(".status-bar");
     if (!answer || !head) return;
