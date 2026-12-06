@@ -1,4 +1,5 @@
 import { useEffect, useState } from "preact/hooks";
+import { normalizeCues, STEPS, type Step } from "../engine/practice";
 
 export type Hint = "first-sound" | "word" | "spoken";
 
@@ -12,6 +13,9 @@ export interface Settings {
   microphone: string;
   /** How long a pause in the middle of a sentence counts as being stuck. */
   pauseMs: number;
+  /** Which cues practice offers, and whether it starts from the least help or the most. */
+  practiceCues: Step[];
+  practiceOrder: "least" | "most";
 }
 
 const KEY = "echo.settings.v1";
@@ -23,6 +27,8 @@ export const defaults: Settings = {
   voiceRate: 0.9,
   microphone: "",
   pauseMs: 1300,
+  practiceCues: [...STEPS],
+  practiceOrder: "least",
 };
 
 export function readSettings(store: Storage = localStorage): Settings {
@@ -33,6 +39,8 @@ export function readSettings(store: Storage = localStorage): Settings {
     // Before hint levels there was one switch for saying each word aloud.
     if (saved.speakAutomatically && !saved.hint) merged.hint = "spoken";
     delete (merged as { speakAutomatically?: boolean }).speakAutomatically;
+    merged.practiceCues = normalizeCues(merged.practiceCues);
+    if (merged.practiceOrder !== "most") merged.practiceOrder = "least";
     merged.pauseMs = Math.min(4000, Math.max(800, Number(merged.pauseMs) || defaults.pauseMs));
     return merged;
   } catch {

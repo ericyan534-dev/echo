@@ -2,6 +2,7 @@
  * can set up a second phone or keep a copy. */
 import { normalizeMyWords } from "./mywords";
 import { normalizeCard, normalizePhrases } from "./phrases";
+import { normalizePractice } from "./practice";
 
 export const BACKUP_FORMAT = "echo-backup";
 const KEYS = {
@@ -10,6 +11,7 @@ const KEYS = {
   phrases: "echo.phrases.v1",
   card: "echo.card.v1",
   history: "echo.history.v1",
+  practice: "echo.practice.v1",
 } as const;
 
 export interface Backup {
@@ -21,6 +23,7 @@ export interface Backup {
   phrases: unknown;
   card: unknown;
   history: unknown;
+  practice?: unknown;
 }
 
 function parse(store: Storage, key: string): unknown {
@@ -42,6 +45,7 @@ export function makeBackup(store: Storage = localStorage, now = new Date()): Bac
     phrases: parse(store, KEYS.phrases),
     card: parse(store, KEYS.card),
     history: parse(store, KEYS.history),
+    practice: parse(store, KEYS.practice),
   };
 }
 
@@ -49,6 +53,7 @@ export interface Restored {
   myWords: number;
   phrases: number;
   history: number;
+  practice: number;
   card: boolean;
   settings: boolean;
 }
@@ -73,9 +78,11 @@ export function restoreBackup(text: string, store: Storage = localStorage): Rest
   store.setItem(KEYS.myWords, JSON.stringify(words));
   if (phrases) store.setItem(KEYS.phrases, JSON.stringify(phrases));
   store.setItem(KEYS.history, JSON.stringify(history.slice(0, 200)));
+  const practice = normalizePractice(data.practice);
+  store.setItem(KEYS.practice, JSON.stringify(practice));
   const hasCard = !!data.card && typeof data.card === "object";
   if (hasCard) store.setItem(KEYS.card, JSON.stringify(normalizeCard(data.card)));
   const hasSettings = !!data.settings && typeof data.settings === "object";
   if (hasSettings) store.setItem(KEYS.settings, JSON.stringify(data.settings));
-  return { myWords: words.length, phrases: phrases?.length ?? 0, history: history.length, card: hasCard, settings: hasSettings };
+  return { myWords: words.length, phrases: phrases?.length ?? 0, history: history.length, practice: practice.length, card: hasCard, settings: hasSettings };
 }

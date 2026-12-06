@@ -1,4 +1,5 @@
 /** "Words I looked for": kept on this device only, cleared with one button. */
+import { CUE_NAMES, type PracticeEntry } from "./practice";
 
 export interface HistoryEntry {
   word: string;
@@ -61,13 +62,26 @@ const OUTCOME_WORDS: Record<HistoryEntry["outcome"], string> = {
 };
 export const outcomeText = (o: HistoryEntry["outcome"]): string => OUTCOME_WORDS[o];
 
-/** A CSV a therapist can open in any spreadsheet: one row per word, oldest first. */
-export function historyCsv(entries: HistoryEntry[]): string {
+/** Short marks for the screen: a check or a cross with a word beside it. */
+const MARKS: Record<HistoryEntry["outcome"], string> = { found: "Yes", no: "No", none: "No more guesses" };
+export const outcomeMark = (o: HistoryEntry["outcome"]): string => MARKS[o];
+
+export const practiceText = (cue: PracticeEntry["cue"]): string =>
+  cue ? "Practised and said it" : "Practised, stopped before saying it";
+
+/** A CSV a therapist can open in any spreadsheet: one row per word offered and
+ * per practice, oldest first. The last column names the cue on screen when the
+ * person said a practised word. */
+export function historyCsv(entries: HistoryEntry[], practice: PracticeEntry[] = []): string {
   const cell = (v: string) => (/[",\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v);
-  const rows = [...entries]
-    .sort((a, b) => a.at - b.at)
-    .map((e) => [new Date(e.at).toISOString(), e.word, outcomeText(e.outcome), e.sentence].map(cell).join(","));
-  return ["time,word,outcome,sentence", ...rows].join("\n") + "\n";
+  const rows: [number, string[]][] = [
+    ...entries.map((e): [number, string[]] => [e.at, [e.word, outcomeText(e.outcome), e.sentence, ""]]),
+    ...practice.map((p): [number, string[]] => [p.at, [p.word, practiceText(p.cue), "", p.cue ? CUE_NAMES[p.cue] : ""]]),
+  ];
+  const lines = rows
+    .sort((a, b) => a[0] - b[0])
+    .map(([at, r]) => [new Date(at).toISOString(), ...r].map(cell).join(","));
+  return ["time,word,what happened,sentence,cue", ...lines].join("\n") + "\n";
 }
 
 /** Everything Echo keeps in this browser: history, My words and settings. */

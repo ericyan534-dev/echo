@@ -851,7 +851,34 @@ legend {
   font-size: 1.2rem;
 }
 .history-when {
-  margin-top: 4px;
+  margin-top: 6px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+}
+/* Yes and No in History: a check or a cross with the word beside it. */
+.mark {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 12px 2px 8px;
+  border-radius: 999px;
+  font-weight: 800;
+  border: 2px solid;
+}
+.mark-yes {
+  background: var(--yes);
+  border-color: var(--yes);
+  color: var(--yes-ink);
+}
+.mark-no {
+  background: var(--panel);
+  border-color: var(--ink);
+  color: var(--ink);
+}
+.mark svg {
+  flex-shrink: 0;
 }
 
 .add-word {

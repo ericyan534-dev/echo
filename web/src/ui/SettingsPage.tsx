@@ -7,6 +7,7 @@ import { acousticModels } from "../engine/ort";
 import { SpokenOutput } from "../engine/output";
 import { makeBackup, restoreBackup } from "../engine/backup";
 import { Download, Mic, Speaker, Stop, Trash, Upload } from "./icons";
+import { STEPS } from "../engine/practice";
 import { defaults, type Settings } from "./settings";
 
 const voice = new SpokenOutput();
@@ -78,6 +79,40 @@ export function SettingsPage({ settings, patch }: { settings: Settings; patch(p:
           ).map(([h, label]) => (
             <label key={h} class="choice">
               <input type="radio" name="hint" checked={settings.hint === h} onChange={() => patch({ hint: h })} />
+              <span>{label}</span>
+            </label>
+          ))}
+        </fieldset>
+        <fieldset>
+          <legend>Practice offers</legend>
+          {STEPS.map((c) => {
+            const on = settings.practiceCues.includes(c);
+            const only = on && settings.practiceCues.length === 1;
+            return (
+              <label key={c} class="choice">
+                <input
+                  type="checkbox"
+                  checked={on}
+                  disabled={only}
+                  onChange={() =>
+                    patch({ practiceCues: on ? settings.practiceCues.filter((x) => x !== c) : STEPS.filter((x) => x === c || settings.practiceCues.includes(x)) })
+                  }
+                />
+                <span>{c === "sentence" ? "The sentence with a gap" : c === "sound" ? "The first sound" : "The whole word, spoken"}</span>
+              </label>
+            );
+          })}
+        </fieldset>
+        <fieldset>
+          <legend>Practice starts with</legend>
+          {(
+            [
+              ["least", "The least help"],
+              ["most", "The most help"],
+            ] as const
+          ).map(([o, label]) => (
+            <label key={o} class="choice">
+              <input type="radio" name="practice-order" checked={settings.practiceOrder === o} onChange={() => patch({ practiceOrder: o })} />
               <span>{label}</span>
             </label>
           ))}

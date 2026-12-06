@@ -36,6 +36,86 @@ export function stuckWords(entries: HistoryEntry[], limit = 12): StuckWord[] {
 export type Step = "sentence" | "sound" | "word";
 export const STEPS: Step[] = ["sentence", "sound", "word"];
 
+/** What each cue is called wherever it is shown or printed. */
+export const CUE_NAMES: Record<Step, string> = {
+  sentence: "the sentence",
+  sound: "the first sound",
+  word: "hearing the word",
+};
+
+/** The cues practice offers, in the order chosen in Settings: from the least
+ * help (the sentence) or from the most (the whole word). Never empty. */
+export function practiceSteps(cues: readonly Step[], order: "least" | "most"): Step[] {
+  const on = STEPS.filter((s) => cues.includes(s));
+  const steps = on.length ? on : (["word"] as Step[]);
+  return order === "most" ? [...steps].reverse() : steps;
+}
+
+export function normalizeCues(v: unknown): Step[] {
+  const list = Array.isArray(v) ? STEPS.filter((s) => v.includes(s)) : [];
+  return list.length ? list : [...STEPS];
+}
+
+/** One time a word was practised: the cue on screen when the person said it,
+ * or null when they stopped before saying it. */
+export interface PracticeEntry {
+  word: string;
+  cue: Step | null;
+  at: number;
+}
+
+const PRACTICE_KEY = "echo.practice.v1";
+const PRACTICE_LIMIT = 300;
+
+export function normalizePractice(v: unknown): PracticeEntry[] {
+  if (!Array.isArray(v)) return [];
+  return v
+    .filter(
+      (e) =>
+        e &&
+        typeof e.word === "string" &&
+        e.word.trim() &&
+        typeof e.at === "number" &&
+        (e.cue === null || STEPS.includes(e.cue)),
+    )
+    .map((e) => ({ word: String(e.word).slice(0, 60), cue: e.cue as Step | null, at: e.at as number }))
+    .slice(0, PRACTICE_LIMIT);
+}
+
+export function readPractice(store: Storage = localStorage): PracticeEntry[] {
+  try {
+    return normalizePractice(JSON.parse(store.getItem(PRACTICE_KEY) ?? "[]"));
+  } catch {
+    return [];
+  }
+}
+
+export function addPractice(entry: PracticeEntry, store: Storage = localStorage): PracticeEntry[] {
+  const next = [entry, ...readPractice(store)].slice(0, PRACTICE_LIMIT);
+  try {
+    store.setItem(PRACTICE_KEY, JSON.stringify(next));
+  } catch {
+    /* storage full or private mode */
+  }
+  return next;
+}
+
+export function clearPractice(store: Storage = localStorage): void {
+  try {
+    store.removeItem(PRACTICE_KEY);
+  } catch {
+    /* nothing to clear */
+  }
+}
+
+/** For one word: how many times it was practised and, the last time the
+ * person said it, which cue was on screen. */
+export function practiceOf(log: PracticeEntry[], word: string): { times: number; cue: Step | null } {
+  const mine = log.filter((e) => e.word.toLowerCase() === word.toLowerCase());
+  const said = mine.find((e) => e.cue !== null);
+  return { times: mine.length, cue: said?.cue ?? null };
+}
+
 export function cueFor(word: string, sentence: string, step: Step): string {
   if (step === "sentence") return sentence ? `${sentence} …` : "Say the word you were looking for.";
   if (step === "sound") return `${firstSound(word)}…`;

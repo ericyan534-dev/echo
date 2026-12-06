@@ -35,9 +35,9 @@ describe("history export and erase", () => {
     addHistory({ word: "toaster", outcome: "found", sentence: "I made, some toast", at: Date.UTC(2026, 11, 6, 9) });
     addHistory({ word: "oven", outcome: "no", sentence: "x", at: Date.UTC(2026, 11, 6, 8) });
     expect(historyCsv(readHistory())).toBe(
-      "time,word,outcome,sentence\n" +
-        "2026-12-06T08:00:00.000Z,oven,\"No, a different word\",x\n" +
-        "2026-12-06T09:00:00.000Z,toaster,\"Yes, that was the word\",\"I made, some toast\"\n",
+      "time,word,what happened,sentence,cue\n" +
+        "2026-12-06T08:00:00.000Z,oven,\"No, a different word\",x,\n" +
+        "2026-12-06T09:00:00.000Z,toaster,\"Yes, that was the word\",\"I made, some toast\",\n",
     );
   });
   it("erases only what Echo keeps", () => {
