@@ -1073,6 +1073,13 @@ legend {
   .add-word {
     grid-template-columns: 1fr;
   }
+  /* One word, its sentence and its mark read as one entry, set apart from the next. */
+  .history {
+    gap: 28px;
+  }
+  .history-row {
+    gap: 10px;
+  }
 }
 
 @media (max-width: 860px) {
