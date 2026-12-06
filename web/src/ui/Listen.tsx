@@ -9,7 +9,7 @@ import { Connection, fetchStatus, requestSession, type Ending } from "../engine/
 import { liveListeningSupported, ServerTranscriber, tokenize, WebSpeechTranscriber } from "../engine/transcriber";
 import type { Route } from "../app";
 import { micChoices } from "../engine/devices";
-import { listenHeading } from "../engine/listenstatus";
+import { keptSentence, listenHeading } from "../engine/listenstatus";
 import { Eye, Keyboard, Mic, Pause, Play, Plus, Search, Speaker, Stop, Undo } from "./icons";
 import { QuickPhrases } from "./QuickPhrases";
 import { offerSetup } from "../engine/setup";
@@ -57,6 +57,7 @@ export function Listen({ settings, onSettings, onGo }: {
   const voiceOk = recognizer !== "none";
   const [mode, setMode] = useState<Mode>("voice");
   const [phase, setPhase] = useState<Phase>("explain");
+  const [ending, setEnding] = useState<Ending | null>(null);
   const [notice, setNotice] = useState("");
   const [said, setSaid] = useState<string[]>([]);
   const [interim, setInterim] = useState<string[]>([]);
@@ -170,6 +171,7 @@ export function Listen({ settings, onSettings, onGo }: {
     window.clearInterval(l.keepalive);
     l.conn.close();
     if (ending !== "closed") setNotice(endingText(ending, l.minutes));
+    setEnding(ending);
     setPhase("ended");
   }
 
@@ -234,8 +236,11 @@ export function Listen({ settings, onSettings, onGo }: {
     return true;
   }
 
-  async function start(chosen: Mode): Promise<void> {
+  /** Start a session. `resume` is a sentence kept from a session that ended
+   * without the person asking; the new session receives it first. */
+  async function start(chosen: Mode, resume = ""): Promise<void> {
     setMode(chosen);
+    setEnding(null);
     setNotice("");
     setPhase("starting");
     if (chosen === "voice") {
@@ -256,9 +261,10 @@ export function Listen({ settings, onSettings, onGo }: {
     }
     t0.current = performance.now();
     c.reset();
-    setSaid([]);
-    setDraft("");
-    sentWords.current = [];
+    const carried = tokenize(resume);
+    setSaid(carried);
+    setDraft(chosen === "type" ? resume : "");
+    sentWords.current = chosen === "type" ? carried : [];
     const conn = Connection.open(ticket.token, {
       onMessage(msg) {
         if (msg.type === "prediction") c.receive(msg);
@@ -280,6 +286,8 @@ export function Listen({ settings, onSettings, onGo }: {
     // My words go to this session as hints, and the pause threshold from Settings.
     driver.hints(hintsOf(readMyWords()).slice(0, 50));
     driver.tuning(settings.pauseMs);
+    // The kept sentence goes to the new session before anything else.
+    if (carried.length) driver.typed(carried, carried.length * 300);
     const l: Live = {
       mode: chosen,
       conn,
@@ -343,7 +351,8 @@ export function Listen({ settings, onSettings, onGo }: {
     l.driver.help();
   }
 
-  if (phase === "explain" || phase === "starting" || (phase === "ended" && !live.current && !c.cards.current)) {
+  const kept = phase === "ended" ? keptSentence(ending, mode === "type", draft, said) : "";
+  if (phase === "explain" || phase === "starting" || (phase === "ended" && !live.current && !c.cards.current && !kept)) {
     return (
       <main class="page listen" id="main">
         <h1>Listen</h1>
@@ -449,6 +458,13 @@ export function Listen({ settings, onSettings, onGo }: {
         </form>
       ) : null}
 
+      {ended && kept ? (
+        <div class="kept">
+          <p class="recent-title" id="kept-title">Your sentence so far</p>
+          <p class="transcript" aria-labelledby="kept-title">{kept}</p>
+        </div>
+      ) : null}
+
       {showSaid && !typing ? (
         <p class="transcript">
           {said.length || interim.length ? (
@@ -519,7 +535,7 @@ export function Listen({ settings, onSettings, onGo }: {
       <div class="thumb-bar">
         {ended ? (
           <>
-            <button type="button" class="btn btn-primary btn-big" onClick={() => void start(mode)}>
+            <button type="button" class="btn btn-primary btn-big" onClick={() => void start(mode, kept)}>
               {typing ? <Keyboard /> : <Mic />} <span>Start again</span>
             </button>
           </>
