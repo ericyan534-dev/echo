@@ -1801,9 +1801,14 @@ h2.no-print {
   margin-top: 28px;
 }
 .phrase-edit {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+.phrase-edit .btn {
+  justify-content: center;
+  padding-inline: 8px;
+  gap: 4px;
 }
 .group-edit {
   display: grid;
