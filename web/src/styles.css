@@ -1718,6 +1718,9 @@ h2.no-print {
   transform: scaleX(1);
   transition: transform var(--hold) linear;
 }
+.lock-settings {
+  margin-top: 40px;
+}
 .lock-settings .actions {
   margin-top: 12px;
 }
