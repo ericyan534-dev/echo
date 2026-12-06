@@ -42,3 +42,36 @@ describe("Echo's allow-list", () => {
     expect(r.status).toBe(413);
   });
 });
+
+describe("the app's files", () => {
+  it("serves a real robots.txt as plain text", async () => {
+    const r = await call("/robots.txt");
+    expect(r.status).toBe(200);
+    expect(r.headers.get("content-type")).toContain("text/plain");
+    expect(await r.text()).toContain("User-agent: *");
+  });
+
+  it("answers 404, never the page, for a missing file", async () => {
+    for (const path of ["/assets/nope-123.js", "/assets/old-build.css", "/sitemap.xml", "/favicon.ico", "/nope.png", "/assets/whatever"]) {
+      const r = await call(path);
+      expect(r.status, path).toBe(404);
+      expect(r.headers.get("content-type"), path).not.toContain("text/html");
+    }
+  });
+
+  it("gives every app route the page, with its charset and marked no-transform", async () => {
+    for (const path of ["/", "/listen", "/phrases", "/words", "/history", "/settings", "/how", "/some/other/route"]) {
+      const r = await call(path);
+      expect(r.status, path).toBe(200);
+      expect(r.headers.get("content-type"), path).toBe("text/html; charset=utf-8");
+      expect(r.headers.get("cache-control"), path).toContain("no-transform");
+      expect(await r.text(), path).toContain('<div id="app">');
+    }
+  });
+
+  it("still serves files that exist with their own types", async () => {
+    const r = await call("/icon.svg");
+    expect(r.status).toBe(200);
+    expect(r.headers.get("content-type")).toContain("image/svg+xml");
+  });
+});

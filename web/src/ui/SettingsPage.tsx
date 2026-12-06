@@ -71,6 +71,10 @@ export function SettingsPage({ settings, patch }: { settings: Settings; patch(p:
               <span>{h === "right" ? "My right hand" : "My left hand"}</span>
             </label>
           ))}
+          <p class="fine">
+            On a tablet or computer, “Yes, that’s it” and the buttons under Listen and on a full-screen message sit on
+            this side. On a phone those buttons fill the width, so both hands look the same.
+          </p>
         </fieldset>
         <fieldset>
           <legend>A new card shows</legend>

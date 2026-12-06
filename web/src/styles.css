@@ -675,21 +675,25 @@ a {
   color: var(--ink);
 }
 
+/* Yes and No side by side wherever two fit, stacked otherwise. The hand
+   setting mirrors the row, so Yes sits on that hand's side; stacked, the
+   order is the same for either hand. */
 .answer {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
   gap: 10px;
+}
+:root[data-hand="right"] .answer {
+  direction: rtl;
+}
+.answer > * {
+  direction: ltr;
 }
 .answer .btn {
   min-height: 64px;
   font-size: 1.2rem;
 }
-:root[data-hand="left"] .answer .btn-yes {
-  order: 0;
-}
-:root[data-hand="right"] .answer .btn-yes {
-  order: 2;
-}
+
 
 .recent {
   display: flex;
@@ -1068,7 +1072,6 @@ legend {
 }
 
 @media (max-width: 520px) {
-  .answer,
   .history-row,
   .add-word {
     grid-template-columns: 1fr;
@@ -1103,15 +1106,26 @@ legend {
     border-top: 2px solid var(--line);
     box-shadow: 0 -6px 18px -10px rgb(20 24 29 / 0.3);
   }
+  /* The bar holds five tabs at every text size: its labels are sized to the
+     screen, not to the text-size setting, so the rest of the page can grow
+     while each label stays on one line inside its own tab. */
+  .app-nav {
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+  }
   .nav-item {
     flex-direction: column;
     justify-content: center;
     gap: 2px;
+    min-width: 0;
     min-height: 64px;
-    padding: 4px 2px;
-    font-size: 1.05rem;
-    line-height: 1.1;
+    padding: 4px 1px;
+    font-size: clamp(13px, 3.75vw, 16px);
+    line-height: 1.15;
     text-align: center;
+  }
+  .nav-item span {
+    white-space: nowrap;
   }
 }
 
@@ -1336,6 +1350,10 @@ input[type="search"] {
 .phrase svg {
   flex-shrink: 0;
 }
+.phrase span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
 .phrase:hover {
   transform: translateY(-2px);
 }
@@ -1415,8 +1433,10 @@ input[type="search"] {
 :root[data-hand="left"] .fullscreen-actions {
   justify-content: flex-start;
 }
-:root[data-hand="left"] .fullscreen-actions .btn-primary {
-  order: -1;
+@media (min-width: 721px) {
+  :root[data-hand="left"] .fullscreen-actions .btn-primary {
+    order: -1;
+  }
 }
 @media (max-width: 720px) {
   .fullscreen-actions .btn {
@@ -1440,6 +1460,7 @@ input[type="search"] {
 }
 .quick-head {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   align-items: baseline;
   gap: 12px;
@@ -1475,8 +1496,9 @@ input[type="search"] {
   margin-top: 32px;
 }
 @media (max-width: 520px) {
+  /* Two tiles where they fit, one at the largest text. */
   .quick-grid {
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 9.5rem), 1fr));
   }
   .phrase-small {
     font-size: 1rem;
