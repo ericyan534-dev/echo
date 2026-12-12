@@ -70,21 +70,16 @@ export function History({ settings, onGo }: { settings: Settings; onGo(r: Route)
           {found} found · {entries.length - found} not the word
         </p>
       ) : null}
+      {!empty && (
       <div class="actions no-print">
-        <button type="button" class="btn btn-quiet" onClick={() => window.print()} disabled={empty}
-          aria-describedby={empty ? "export-why" : undefined}>
+        <button type="button" class="btn btn-quiet" onClick={() => window.print()}>
           <Printer /> <span>Print or save as PDF</span>
         </button>
-        <button type="button" class="btn btn-quiet" onClick={() => downloadCsv(entries, practice)} disabled={empty}
-          aria-describedby={empty ? "export-why" : undefined}>
+        <button type="button" class="btn btn-quiet" onClick={() => downloadCsv(entries, practice)}>
           <Download /> <span>Save as a spreadsheet (CSV)</span>
         </button>
       </div>
-      {empty ? (
-        <p class="fine no-print" id="export-why">
-          Nothing to print or save yet: words appear here after Echo offers them on Listen.
-        </p>
-      ) : null}
+      )}
       {entries.length ? (
         <>
 
@@ -227,9 +222,9 @@ export function History({ settings, onGo }: { settings: Settings; onGo(r: Route)
         </>
       ) : (
         <div class="actions">
-          <p class="empty-state">Your history is empty for now. Each word Echo offers while you listen appears here.</p>
+          <p class="empty-state">Words Echo suggests will appear here.</p>
           <button type="button" class="btn btn-primary btn-big" onClick={() => onGo("/listen")}>
-            <Mic /> <span>Go to Listen</span>
+            <Mic /> <span>Find a word</span>
           </button>
         </div>
       )}

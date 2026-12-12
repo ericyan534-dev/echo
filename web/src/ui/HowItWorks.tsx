@@ -12,12 +12,8 @@ export function HowItWorks({ settings, onListen }: { settings: Settings; onListe
     <main id="main" class="how">
       <div class="hero page-wide">
         <div class="hero-copy" data-enter>
-          <p class="kicker">A word-finding aid built for aphasia</p>
-          <h1>When a word won’t come, Echo shows it.</h1>
-          <p class="lede">
-            Echo listens while you talk. When you stop in the middle of a sentence, say “um”, or describe the thing you
-            mean, it puts the word it thinks you want on a large card you can tap to hear.
-          </p>
+          <h1>How Echo helps</h1>
+          <p class="lede">Echo is a word-finding aid for people with aphasia. Type or say part of a sentence. Tap a suggested word to hear it, or ask for another.</p>
           <div class="actions">
             <button
               type="button"
@@ -38,7 +34,7 @@ export function HowItWorks({ settings, onListen }: { settings: Settings; onListe
                 onListen();
               }}
             >
-              <Mic /> <span>Start listening</span>
+              <Mic /> <span>Find a word</span>
             </a>
           </div>
         </div>

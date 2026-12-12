@@ -6,11 +6,11 @@ const CARD_KEY = "echo.card.v1";
 export const MAX_PHRASES = 60;
 
 export const DEFAULT_PHRASES = [
+  "Yes.",
+  "No.",
   "Please give me a moment.",
   "I have aphasia. I know what I want to say.",
   "Can you say that again, slowly?",
-  "Yes.",
-  "No.",
   "I don't know.",
   "Can you write it down?",
   "Thank you.",

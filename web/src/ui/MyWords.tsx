@@ -150,7 +150,7 @@ export function MyWords({ settings, patch }: { settings: Settings; patch(p: Part
         </>
       ) : (
         <p class="empty-state">
-          Your list is empty for now. Start with the people you live with, the places you go, and the medicines you take.
+          Try a name you often use.
         </p>
       )}
     </main>

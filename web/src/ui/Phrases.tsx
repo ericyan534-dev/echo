@@ -46,16 +46,25 @@ export function Phrases({ settings, patch }: { settings: Settings; patch(p: Part
   const typed = draft.trim();
 
   return (
-    <main class="page listen" id="main">
-      <h1>Phrases</h1>
-      <LockBar settings={settings} patch={patch} />
-
-      <div class="actions phrase-top">
-        <button type="button" class="btn btn-primary btn-big" onClick={() => showFullScreen(cardShown(card))}>
-          <IdCard /> <span>Show my card</span>
+    <main class="page phrase-board" id="main">
+      <header class="board-head">
+        <h1>Phrases</h1>
+        <button type="button" class="btn btn-quiet btn-small" onClick={() => showFullScreen(cardShown(card))}>
+          <IdCard /> Show my card
         </button>
+      </header>
+      <LockBar settings={settings} patch={patch} />
+      <div class="kind-tabs phrase-groups" role="group" aria-label="Phrase groups">
+        {book.map((g) => (
+          <button key={g.id} type="button" class="kind-tab" aria-pressed={g.id === group.id} onClick={() => setGroupId(g.id)}>
+            {g.name}
+          </button>
+        ))}
       </div>
 
+      <div class="board-tools">
+        <details>
+          <summary>Type a message</summary>
       <form
         class="type-say"
         onSubmit={(e) => {
@@ -80,28 +89,17 @@ export function Phrases({ settings, patch }: { settings: Settings; patch(p: Part
         </div>
       </form>
 
-      <div class="kind-tabs phrase-groups" role="group" aria-label="Phrase groups">
-        {book.map((g) => (
-          <button key={g.id} type="button" class="kind-tab" aria-pressed={g.id === group.id} onClick={() => setGroupId(g.id)}>
-            {g.name} <span class="kind-count">{g.phrases.length}</span>
-          </button>
-        ))}
-      </div>
-
-      <div class="section-head">
-        <h2>{group.name}</h2>
+        </details>
         {!locked ? (
           <button type="button" class="btn btn-quiet btn-small" aria-pressed={editing} onClick={() => setEditing(!editing)}>
             <Pencil size={20} /> <span>{editing ? "Done" : "Edit"}</span>
           </button>
         ) : null}
       </div>
-      {group.id === "quick" ? <p class="fine">The first four are on Listen.</p> : null}
-
       {media && editing && !locked ? <MediaEditor item={media} rate={settings.voiceRate} onClose={() => setMedia(null)} /> : null}
 
       {group.phrases.length ? (
-        <ul class="phrase-grid">
+        <ul class="phrase-grid" aria-label={group.name}>
           {group.phrases.map((p, i) => (
             <li key={p}>
               <button type="button" class={`phrase${said === p ? " is-said" : ""}`} onClick={() => say(p)}>

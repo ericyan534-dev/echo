@@ -18,7 +18,7 @@ const ROUTES: Route[] = ["/listen", "/phrases", "/words", "/history", "/settings
 const routeOf = (path: string): Route => ROUTES.find((r) => path.startsWith(r)) ?? "/listen";
 
 const NAV: { route: Route; label: string; icon: (p: { size?: number }) => JSX.Element; wide?: boolean }[] = [
-  { route: "/listen", label: "Listen", icon: Mic },
+  { route: "/listen", label: "Find", icon: Mic },
   { route: "/phrases", label: "Phrases", icon: Chat },
   { route: "/words", label: "My words", icon: Book },
   { route: "/history", label: "History", icon: Clock },

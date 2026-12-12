@@ -361,8 +361,11 @@ export function Listen({ settings, onSettings, onGo }: {
 
   const kept = phase === "ended" ? keptSentence(ending, mode === "type", draft, said) : "";
   if (phase === "explain" || phase === "starting" || (phase === "ended" && !live.current && !c.cards.current && !kept)) {
+    const boardFirst = document.documentElement.dataset.journey === "explore";
+    const phrases = <QuickPhrases rate={settings.voiceRate} onMore={() => onGo("/phrases")} showCard={false} />;
     return (
       <main class="page listen" id="main">
+        {boardFirst && phrases}
         <header class="word-opening">
           <h1>{({
             foundry: "Find the word.", parallel: "Finish a sentence.", atlas: "Start with context.",
@@ -385,18 +388,18 @@ export function Listen({ settings, onSettings, onGo }: {
           live.current?.driver.help();
         }}>
           <label class="field">
-            <span>Your sentence so far</span>
-            <input type="text" value={draft} placeholder="I’m looking for the…" maxLength={300}
+            <span>Type what you remember</span>
+            <input type="text" value={draft} placeholder="I made toast in the…" maxLength={300}
               autoComplete="off" disabled={phase === "starting"}
               onInput={(event) => setDraft(event.currentTarget.value)} />
           </label>
-        {["atlas", "studio"].includes(document.documentElement.dataset.edition || "") && (
+        {["", "atlas", "studio"].includes(document.documentElement.dataset.edition || "") && (
           <div class="inline-example">
             <button type="button" class="example-link" onClick={() => {
               setDraft("I made some toast in the");
               setNotice("");
               document.querySelector<HTMLInputElement>(".first-sentence input")?.focus();
-            }}>Use a breakfast example</button>
+            }}>Try an example</button>
           </div>
         )}
           <div class="actions">
@@ -405,7 +408,7 @@ export function Listen({ settings, onSettings, onGo }: {
             </button>
             {voiceOk && <button type="button" class="btn btn-quiet" disabled={phase === "starting"}
               onClick={() => void start("voice")}>
-              <Mic /><span>{phase === "starting" && mode === "voice" ? "Asking for the microphone…" : "Use my microphone"}</span>
+              <Mic /><span>{phase === "starting" && mode === "voice" ? "Asking for the microphone…" : "Speak instead"}</span>
             </button>}
           </div>
         </form>
@@ -430,8 +433,8 @@ export function Listen({ settings, onSettings, onGo }: {
           {recognizer === "server"
             ? "Echo’s server transcribes your speech and sends your sentence to a word model."
             : recognizer === "browser"
-              ? "Your browser transcribes your speech. Your sentence goes to a word model."
-              : "Your sentence goes to a word model."}{" "}Word history stays on this device.{" "}
+              ? "Your browser transcribes speech. A model receives your sentence."
+              : "Your sentence goes to a word model."}{" "}History stays on this device.{" "}
           <a
             href="/how"
             onClick={(e) => {
@@ -442,13 +445,11 @@ export function Listen({ settings, onSettings, onGo }: {
             How it works
           </a>
         </p>
+        {!boardFirst && phrases}
         <div class="listen-tools">
           <button type="button" class="btn btn-quiet" onClick={() => showFullScreen(cardShown(readCard()))}>
             <IdCard /><span>Show my communication card</span>
           </button>
-          <details><summary>Quick phrases</summary>
-            <QuickPhrases rate={settings.voiceRate} onMore={() => onGo("/phrases")} showCard={false} />
-          </details>
           {setup && <details><summary>Personalize Echo</summary>
             <Setup settings={settings} patch={onSettings} onEnd={() => setSetup(false)} />
           </details>}
@@ -482,7 +483,7 @@ export function Listen({ settings, onSettings, onGo }: {
         </p>
       ) : null}
 
-      {typing && !ended ? (
+      {typing && !ended && !finished ? (
         <form
           class="typed"
           onSubmit={(e) => {
@@ -491,7 +492,7 @@ export function Listen({ settings, onSettings, onGo }: {
           }}
         >
           <label class="field">
-            <span>Your sentence so far</span>
+            <span>Type what you remember</span>
             <input
               type="text"
               value={draft}
@@ -505,7 +506,7 @@ export function Listen({ settings, onSettings, onGo }: {
 
       {ended && kept ? (
         <div class="kept">
-          <p class="recent-title" id="kept-title">Your sentence so far</p>
+          <p class="recent-title" id="kept-title">Your sentence</p>
           <p class="transcript" aria-labelledby="kept-title">{kept}</p>
         </div>
       ) : null}
@@ -575,7 +576,7 @@ export function Listen({ settings, onSettings, onGo }: {
         </div>
       ) : null}
 
-      {!ended && !waiting && (dealt || !finished) ? <QuickPhrases rate={settings.voiceRate} onMore={() => onGo("/phrases")} /> : null}
+      {!ended && !waiting && (typing ? !finished : dealt || !finished) ? <QuickPhrases rate={settings.voiceRate} onMore={() => onGo("/phrases")} /> : null}
 
       <div class="thumb-bar">
         {ended ? (
@@ -586,7 +587,17 @@ export function Listen({ settings, onSettings, onGo }: {
           </>
         ) : (
           <>
-            {!waiting && <button type="button" class="btn btn-primary btn-big" onClick={helpMe} disabled={phase === "paused"}>
+            {finished && typing ?
+              <button type="button" class="btn btn-quiet" onClick={() => {
+                c.reset();
+                setSaid([]);
+                setLastWord("");
+                setFinished("");
+                setDealt(true);
+                setCanUndo(false);
+                requestAnimationFrame(() => document.querySelector<HTMLInputElement>(".typed input")?.focus());
+              }}>Next sentence</button>
+            : !waiting && <button type="button" class="btn btn-primary btn-big" onClick={helpMe} disabled={phase === "paused"}>
               <Search /> <span>Help me find a word</span>
             </button>}
             {!typing ? (

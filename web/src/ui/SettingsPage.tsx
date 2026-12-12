@@ -72,7 +72,7 @@ export function SettingsPage({ settings, patch }: { settings: Settings; patch(p:
             </label>
           ))}
           <p class="fine">
-            On a tablet or computer, “Yes, that’s it” and the buttons under Listen and on a full-screen message sit on
+            On a tablet or computer, “Yes, that’s it” and the buttons under Find and on a full-screen message sit on
             this side. On a phone those buttons fill the width, so both hands look the same.
           </p>
         </fieldset>
